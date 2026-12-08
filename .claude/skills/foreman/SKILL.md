@@ -55,10 +55,14 @@ Effort: <low|medium|high|xhigh>
 Depends on: <task ids>|none
 Slice: <id> — <story>
 ## Goal            one paragraph: what exists after this task, in user terms where possible
-## Acceptance      numbered, observable criteria (AC1, AC2, ...): input -> expected result
+## Acceptance      numbered, observable criteria (AC1, AC2, ...): input -> expected result,
+                   each with the requirement ids it checks (F-RAT-3)
 ## Spec            the sections to follow (file and section numbers), not copies of them
 ## Interface       what this task provides to / takes from a sibling: exact names and types (fixed)
 ## Files           the files this task may touch
+                   (a task kept to one folder may still change the root lock file and generated
+                   dependency files, e.g. `Cargo.lock` and `workspace-hack/`, for its own
+                   dependencies; on a rebase conflict regenerate them, never merge them by hand)
 ## Changed tests   each existing test that asserts a behaviour this task changes, and what it
                    asserts after; "none" only after you searched the tests, slow ones too
 ## Out of scope    what a later slice does
@@ -139,7 +143,15 @@ Send no progress updates. While a background run works, end your turn with no me
 ## 5. Deliver
 
 1. Rebase `slice/<id>` on `origin/main` (`git fetch` first). Run the project's whole test set once,
-   the slow tests too (`AGENTS.md` says how), and the gate; they must pass.
+   the slow tests too (`AGENTS.md` says how), and the gate; they must pass. Then run
+   `.claude/factory/spec-trace.sh`: each requirement id the sketch's outcomes cite shows `built`,
+   that is, a test names it in its name or a comment beside its assertion. One that does not is a
+   missing test or missing behaviour: add it, or list it in the report under "left out", never as
+   delivered. The deputy's trace counts a requirement built only by such a test.
+   Before this, implementers and validators run only each task's touched tests (its `Changed tests`
+   and the tests it adds) and the gate; the whole set runs here, once. Never serialise a suite to
+   make it pass (`--test-threads=1` or the like): a test that fails in parallel is a finding or a
+   `flaky` issue, with its cause.
 2. Push `slice/<id>` and open its PR, base `main`, title `<id>: <outcome>`, body the report below:
    `gh pr create`, or this session's GitHub tools (a Claude cloud session: the GitHub MCP server; a
    Codex task: its GitHub integration). Never arm auto-merge: the deputy merges. If no tool can open a
@@ -147,6 +159,8 @@ Send no progress updates. While a background run works, end your turn with no me
 3. The report:
    - `DELIVERED <id>`, the project, the branch, the builder (`claude` or `codex`);
    - what a person can now do (one line);
+   - requirements: the ids built (a test names each), and each id the sketch cites that is left
+     out, with why;
    - the boundaries your briefs or diff touch, for the review team's adversary rule (section 3);
    - each check that needs a Mac or hardware, and the CI job that runs it;
    - decisions you made, one line each;
@@ -162,8 +176,8 @@ Send no progress updates. While a background run works, end your turn with no me
 
 The deputy starts you with an answer brief: the PR, the round `r`, and the review (a PR comment that
 ends with `VERDICT: changes (n)`, its blocking findings numbered `F<r>.<k>`, its polish `P<r>.<k>`).
-Blocking findings must be answered; polish only where it is cheap (the deputy files the rest under
-`Upkeep`), and the deputy's rulings in your brief are final for this round.
+Blocking findings must be answered; polish only where it is cheap (the deputy files the rest as
+`upkeep` issues), and the deputy's rulings in your brief are final for this round.
 1. `git pull` `slice/<id>`; read the review and the earlier rounds on the PR (the thread is the
    memory of a fresh session).
 2. Answer every blocking finding, none skipped:
