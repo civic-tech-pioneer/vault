@@ -65,8 +65,11 @@ fn remove_as(who: &str, script: &mut Script, key: &str) -> Result<String, script
     if !rules::valid_key(key) {
         return Err(script::ScriptError::BadKey);
     }
-    script.remove(key);
-    Ok(format!("removed {key}"))
+    // The confirmation says whether there was a value to remove (vault#5 P2.4); never the value.
+    Ok(match script.remove(key) {
+        Some(_) => format!("removed {key}"),
+        None => format!("not set {key}"),
+    })
 }
 
 /// `script.keys` for the caller `who`; the gate first (F-FAKE-1).
@@ -171,6 +174,12 @@ mod tests {
         assert_eq!(
             remove_as("agent:claude", &mut script, "a.b"),
             Ok("removed a.b".into())
+        );
+        assert_eq!(script, before);
+        // F-FAKE-1 (vault#5 P2.4): removing a key with no fixture value says so and changes nothing.
+        assert_eq!(
+            remove_as("agent:claude", &mut script, "absent.key"),
+            Ok("not set absent.key".into())
         );
         assert_eq!(script, before);
     }

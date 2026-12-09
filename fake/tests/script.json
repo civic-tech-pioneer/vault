@@ -10,6 +10,7 @@
     {"call": "read.get", "args": {"key": "jev.key"}, "returns": {"err": "not-in-scope"}},
     {"call": "read.keys", "returns": []},
     {"call": "script.remove", "args": {"key": "gh.token"}, "returns": {"ok": "removed gh.token"}},
+    {"call": "script.remove", "args": {"key": "gh.token"}, "returns": {"ok": "not set gh.token"}},
     {"call": "script.remove", "args": {"key": "Bad"}, "returns": {"err": "bad-key"}},
     {"call": "script.keys", "returns": {"ok": ["jev.key"]}}
   ]

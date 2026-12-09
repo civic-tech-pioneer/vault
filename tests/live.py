@@ -81,28 +81,36 @@ def no_secret(what, value):
         assert secret not in text, (what, value)
 
 
-def page_files(preview):
-    """F-PAGE-4, F-SECRET-1: the page has add, replace and delete, a password field,
-    and calls only `manage`, none of which returns a value. Its look is for a person."""
-    origin = [p['url'] for p in preview['pages'] if '//vault.' in (p['url'] or '')][0]
+def page_js(preview):
+    """The page's script as the preview serves it."""
     port = preview['mcp']['url'].split(':')[2].split('/')[0]
     fetch = lambda path: urllib.request.urlopen(urllib.request.Request(
         'http://localhost:' + port + '/' + path, headers={'Host': 'vault.localhost:' + port})).read().decode()
-    html, js = fetch('index.html'), fetch('app.js')
-    assert 'id="value" name="value" type="password"' in html, origin
-    # F-PAGE-1 to 3, F-PAGE-5: what the page draws: the hidden-environment note, the reference's
-    # variable name, the callers, and the log's columns, with a bad key shown without its text.
-    assert "'hides the environment value'" in js and 'info.typed && info.environment' in js
-    assert "'reads ' + info.reference" in js
-    assert "info.callers.join(', ')" in js
-    assert '<th>Key</th><th>Source</th><th>Read by</th>' in html
-    assert '<th>When</th><th>Mod</th><th>Key</th><th>Outcome</th>' in html
-    for drawn in ["entry['at-ms']", 'entry.caller', "entry.key === null ? '(bad key)'", 'OUTCOME[entry.outcome]']:
-        assert drawn in js, drawn
+    return fetch('index.html'), fetch('app.js')
+
+
+def page_files(preview):
+    """F-PAGE-4, F-SECRET-1: the page has add, replace and delete, a password field, and calls only
+    `manage`, none of which returns a value. What it draws is tests/page.test.js's."""
+    html, js = page_js(preview)
+    assert 'id="value" name="value" type="password"' in html, html
     called = sorted(set(re.findall(r"manage\('([a-z]+)'", js)))
     assert called == ['delete', 'list', 'log', 'set'], called
     assert 'watane.call(' in js and js.count('watane.call(') == 1
     assert "'Replace'" in js and "'Delete'" in js and 'Save</button>' in html
+
+
+def page_reads(preview, listed, log):
+    """F-PAGE-1, F-PAGE-5 (vault#5 P2.3): every field the page reads from a list row (`info`) and a
+    log entry (`entry`) is a field of the real manage.list and manage.log replies."""
+    _, js = page_js(preview)
+    for name, rows in [('info', listed), ('entry', log)]:
+        read = set(re.findall(r'\b' + name + r"""(?:\.([a-z]+)|\['([a-z-]+)'\])""", js))
+        read = {a or b for a, b in read}
+        assert len(read) >= 4, (name, read)
+        assert rows, name
+        for row in rows:
+            assert read <= set(row), (name, sorted(read - set(row)))
 
 
 def journey(provider, real):
@@ -128,14 +136,19 @@ def journey(provider, real):
                 put = tool(preview, 'vault_script_put', {'key': key, 'value': value})
                 assert put == 'set ' + key, put
 
+        # F-READ-4: a bad key, before the scope; first, so no valid read has recorded the caller.
+        assert get('consumer-scoped', 'Not A Key') == 'err:bad-key'
+        if real:
+            # F-PAGE-3 (vault#5 P2.1): a bad-key read records no caller.
+            callers = {r['key']: r['callers'] for r in page(preview, 'vault', 'manage.list')['ok']}
+            assert callers and all(c == [] for c in callers.values()), callers
+
         # F-READ-1, F-KEY-5: the scoped consumer reads the typed value, which wins over the environment.
         assert get('consumer-scoped', 'jev.key') == 'ok:' + TYPED
         # F-READ-5: its keys are jev.key alone.
         assert keys('consumer-scoped') == ['jev.key']
         # F-READ-2: gh.token exists but is outside its scope.
         assert get('consumer-scoped', 'gh.token') == 'err:not-in-scope'
-        # F-READ-4: a bad key, before the scope.
-        assert get('consumer-scoped', 'Not A Key') == 'err:bad-key'
         # F-READ-6: no scope, no key.
         assert get('consumer-none', 'jev.key') == 'err:not-in-scope'
         assert keys('consumer-none') == []
@@ -145,6 +158,9 @@ def journey(provider, real):
         if not real:
             # F-FAKE-1: the agent forgets a fixture value; the scoped consumer still reads its own.
             assert tool(preview, 'vault_script_remove', {'key': 'gh.token'}) == 'removed gh.token'
+            # vault#5 P2.4: the remove took gh.token alone, and a second remove says it was absent.
+            assert tool(preview, 'vault_script_keys') == ['jev.key'], tool(preview, 'vault_script_keys')
+            assert tool(preview, 'vault_script_remove', {'key': 'gh.token'}) == 'not set gh.token'
             assert get('consumer-scoped', 'jev.key') == 'ok:' + TYPED
             # The fake keeps no log and has no manage (TECHNICAL 4).
             return
@@ -177,10 +193,11 @@ def journey(provider, real):
         # F-LOG-4: the four listings of keys above added no entry.
         assert seen == [
             ('local/consumer-none', 'jev.key', 'not-in-scope'),
-            ('local/consumer-scoped', None, 'bad-key'),
             ('local/consumer-scoped', 'gh.token', 'not-in-scope'),
             ('local/consumer-scoped', 'jev.key', 'read'),
+            ('local/consumer-scoped', None, 'bad-key'),
         ], seen
+        page_reads(preview, listed['ok'], log['ok'])
 
         # F-KEY-2: replace; F-KEY-3: delete, and the environment value applies again.
         assert page(preview, 'vault', 'manage.set', {'key': 'jev.key', 'value': REPLACED}) == {'ok': None}
