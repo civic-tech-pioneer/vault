@@ -279,6 +279,14 @@ mod tests {
         );
     }
 
+    #[test]
+    fn regress_s435_keys_lists_key_hidden_by_unresolved_reference() {
+        let t = typed(&[("jev.key", "${WATANE_VAULT_ABSENT}")]);
+        let env = names(&["WATANE_VAULT_JEV_KEY"]);
+        let scope = Scope::parse(Some("jev.key"));
+        assert_eq!(keys(&t, &env, &scope), Vec::<String>::new());
+    }
+
     /// F-LOG-1, F-LOG-2, F-LOG-3: no key text for a bad key; 30 days; 2000 entries.
     #[test]
     fn f_log_1_f_log_2_f_log_3_log() {
