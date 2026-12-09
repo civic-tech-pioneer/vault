@@ -1,15 +1,15 @@
 {
   "steps": [
     {"call": "script.keys", "returns": {"ok": []}},
-    {"call": "script.put", "args": {"key": "jev.key", "value": "fixture-jev"}, "returns": {"ok": null}},
-    {"call": "script.put", "args": {"key": "gh.token", "value": "fixture-gh"}, "returns": {"ok": null}},
+    {"call": "script.put", "args": {"key": "jev.key", "value": "fixture-jev"}, "returns": {"ok": "set jev.key"}},
+    {"call": "script.put", "args": {"key": "gh.token", "value": "fixture-gh"}, "returns": {"ok": "set gh.token"}},
     {"call": "script.put", "args": {"key": "Bad", "value": "x"}, "returns": {"err": "bad-key"}},
     {"call": "script.put", "args": {"key": "a.b", "value": ""}, "returns": {"err": "bad-value"}},
     {"call": "script.put", "args": {"key": "a.b", "value": "${WATANE_VAULT_A_B}"}, "returns": {"err": "bad-value"}},
     {"call": "script.keys", "returns": {"ok": ["gh.token", "jev.key"]}},
     {"call": "read.get", "args": {"key": "jev.key"}, "returns": {"err": "not-in-scope"}},
     {"call": "read.keys", "returns": []},
-    {"call": "script.remove", "args": {"key": "gh.token"}, "returns": {"ok": null}},
+    {"call": "script.remove", "args": {"key": "gh.token"}, "returns": {"ok": "removed gh.token"}},
     {"call": "script.remove", "args": {"key": "Bad"}, "returns": {"err": "bad-key"}},
     {"call": "script.keys", "returns": {"ok": ["jev.key"]}}
   ]
