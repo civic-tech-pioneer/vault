@@ -86,8 +86,7 @@ All in `rules.rs` (shared) unless named.
 - **Environment name of a key**: `WATANE_VAULT_` + the key in upper case with `.` as `_`. The
   inverse: strip the prefix; the rest must match `[A-Z0-9]+(_[A-Z0-9]+)*`; lower-case it and read
   `_` as `.`. Other names give no key. The map is one to one.
-- **Value**: 1 to 16384 bytes of UTF-8. A value that starts with `${` or ends with `}` and is not
-  exactly `${<environment name of a valid key>}` is `bad-value`; one that is, is a reference.
+- **Value**: 1 to 16384 bytes of UTF-8. A value that starts with `${` and is not exactly `${<environment name of a valid key>}` is `bad-value`; one that is, is a reference.
 - **Scope**: split on space, tab, LF, CR and `,`; empty pieces dropped. A piece is `*`, a key, or a
   key followed by `.*`; anything else covers nothing. No scope (`none`) covers nothing.
 - **State** of the vault (`watane:host/state`), each a JSON document:

@@ -1,2 +1,7 @@
 factory/runs/
 .claude/worktrees/
+logic/target/
+fake/logic/target/
+tests/fixtures/*/logic/target/
+logic.wasm
+__pycache__/
