@@ -74,9 +74,9 @@ names, a name and never a value.
 
 The fake's `fake/wit/script.wit`: `put(key, value) -> result<string, script-error>`,
 `remove(key) -> result<string, script-error>` (each `ok` a short confirmation, never the value:
-`set jev.key`; `removed jev.key`, or `not set jev.key` when it had no fixture value), `keys() -> result<list<string>, script-error>`, with
-`script-error` `bad-key`,
-`bad-value`, `not-allowed`; only a page or an agent may call it (`caller.who` is `page` or starts
+`set jev.key`; `removed jev.key`, or `not set jev.key` when it had no fixture value),
+`keys() -> result<list<string>, script-error>`, with `script-error` `bad-key`, `bad-value`,
+`not-allowed`; only a page or an agent may call it (`caller.who` is `page` or starts
 with `agent:`). `page` includes watane's contract harness, whose steps run as the page (watane dev
 9): `fake/tests/script.json` scripts the fake that way.
 
@@ -127,11 +127,17 @@ recorded callers' scopes; `source` is `typed` when the typed value resolves, `en
 a variable gives it, else `missing`; `callers` are the recorded identities whose scope covers the
 key, sorted. `log` returns the entries newest first.
 
-**The page** (`ui/`): a form (key, a password field for the value) calls `manage.set` and clears
-both fields once it succeeds; a refusal keeps them, the value still in its password field, so the
-person corrects the key without typing the secret again, and says why in words that hold no value; a table from `manage.list` (key, source, a note when a typed value hides an
-environment value, the reference's variable, callers, replace and delete); the read log from
-`manage.log`. It re-reads on `changed`. No call returns a value, so the page cannot show one.
+**The page** (`ui/`): a form (key, a password field for the value, which asks browsers not to
+save it) calls `manage.set` and clears both fields once it succeeds; a refusal keeps them, the
+value still in its password field, so the person corrects the key without typing the secret again,
+and says why in words that hold no value. The page shows only its own texts for a failed call: the
+known text of each `manage` error case, and one generic text for anything else (an unknown case, a
+rejected call), never the error's own words, so a host error that echoed the call's args cannot
+put a value on the page (vault#9). A table from `manage.list` (key, source, a note when a typed
+value hides an environment value, the reference's variable, callers, replace and delete); the read
+log from `manage.log`. It re-reads on `changed`. No call returns a value, so the page cannot show
+one. Accepted (vault#9 R1.2): a save that succeeds clears both fields, edits made while it ran
+included; that loses typed input and shows nothing.
 
 **Environment grant withdrawn**: a call to `watane:host/env` without the live grant fails the whole
 call with watane's `not_granted` (watane TECHNICAL 4). `get` of a typed non-reference key does not
@@ -150,13 +156,15 @@ Realises: F-FAKE-2
 |---|---|---|
 | unit (Wasm) | `logic/src/*.rs`, `fake/logic/src/*.rs` | key form, environment mapping, scope rule, value form, log pruning, the list join |
 | contract | `tests/read.json` = `fake/tests/read.json` (byte-identical), `tests/manage.json`, `fake/tests/script.json` | the read interface from a caller with no scope, on both mods; the managing functions; the fake's script |
-| page | `tests/page.test.js` (node, a scripted `watane` and a small DOM) | the page's form (a refused save keeps the value, a saved one clears it) and what it draws from `manage.list` and `manage.log` |
+| page | `tests/page.test.js` (node, a scripted `watane` and a small DOM) | the page's form (a refused save keeps the value, a saved one clears it, Replace empties it), only known error texts on the page, and what it draws from `manage.list` and `manage.log` |
+| gate | `tests/gate.test.sh` (a copy of `check.sh` with stubs) | a failing spec-lint's findings are printed and the gate stops there |
 | live preview | `tests/live.py` | the J1 journey on the vault and on the fake: a scoped and an unscoped fixture consumer, an environment fixture, the page's list and log, an agent refused `manage` |
 
 A contract step runs as the page, and watane's harness has no caller-scope fake (watane dev 9), so
 a scoped read is proven in unit tests and in the live preview, not in the contract files.
-`./check.sh` is the gate: docs, spec-lint, the copies, `cargo fmt` and `clippy` of each crate,
-`watane-dev test` of each mod and fixture, `tests/page.test.js`, then `tests/live.py`.
+`./check.sh` is the gate: docs, spec-lint, `tests/gate.test.sh`, the copies, `cargo fmt` and
+`clippy` of each crate, `watane-dev test` of each mod and fixture, `tests/page.test.js`, then
+`tests/live.py`.
 
 ## 6. Security
 
@@ -168,7 +176,7 @@ Assets: the participant's typed values and environment values under `WATANE_VAUL
 |---|---|---|---|
 | Scope check | a granted mod asking for a key outside its approved scope, or a page or agent asking for any key | each `get` and `keys` decides from `caller.request-scope` of that call (watane host 6.15), never from the recorded `callers`; bad-key before scope; not-in-scope whether the key exists or not | `logic/src/lib.rs`, `logic/src/rules.rs`, `fake/logic/src/lib.rs`, `fake/logic/src/rules.rs`, `wit/read.wit` |
 | Managing is the page's | a mod granted a call to `manage`, or an agent through the vault's tools | every `manage` function checks `caller.who` is `page` first | `logic/src/lib.rs`, `wit/manage.wit` |
-| No value shown | anyone reading the page, the log, an error or a list | no `manage` function returns a value; errors are enum cases; the log holds no value and no bad key text | `logic/src/lib.rs`, `logic/src/store.rs`, `wit/manage.wit`, `ui/` |
+| No value shown | anyone reading the page, the log, an error or a list | no `manage` function returns a value; errors are enum cases; the page shows only its own error texts, never a host error's words; the log holds no value and no bad key text | `logic/src/lib.rs`, `logic/src/store.rs`, `wit/manage.wit`, `ui/` |
 | The fake holds no real value | a consumer's preview | the fake has no environment grant and no source but its own script | `fake/` |
 
 Not protected: typed values are plain in the vault's watane state, which another program of the
