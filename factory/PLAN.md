@@ -24,6 +24,8 @@ Contract C13 (watane provides, this mod consumes), verbatim: "Need-level only, t
 
 ## Deputy decisions
 
+- 2026-12-09 S435 (Scissors): the interface package is `mods:vault@0.1.0`, not C11's `secrets:vault@0.1.0`: watane decides a mod's package is always `mods:<slug>` (watane pkg TECHNICAL 4.1, D-A2), so the ledger's name cannot be built. C11's interface is otherwise unchanged. Owed: the decomposer updates C11's wording (collective-stack); the vision's WIT block edit is proposed to the human. undo: none short of a watane namespace change.
+
 ## Human answers
 
 ## Waiting on the human
