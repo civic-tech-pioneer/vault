@@ -126,10 +126,14 @@ function read() {
 form.addEventListener('submit', (event) => {
   event.preventDefault();
   const key = keyInput.value.trim();
-  const value = valueInput.value;
-  // The value leaves the field at once, whatever the answer.
-  valueInput.value = '';
-  manage('set', { key, value }).then(() => { keyInput.value = ''; say(''); read(); }, () => {});
+  // The value leaves the field once it is saved; a refusal keeps it in the password field, so the
+  // person corrects the key without typing the secret again (vault#4). The refusal names no value.
+  manage('set', { key, value: valueInput.value }).then(() => {
+    valueInput.value = '';
+    keyInput.value = '';
+    say('');
+    read();
+  }, () => {});
 });
 
 watane.on((message) => { if (message.type === 'changed') read(); });

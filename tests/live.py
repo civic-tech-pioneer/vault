@@ -82,7 +82,7 @@ def no_secret(what, value):
 
 
 def page_files(preview):
-    """F-PAGE-4, F-SECRET-1: the page has add, replace and delete, a password field it clears,
+    """F-PAGE-4, F-SECRET-1: the page has add, replace and delete, a password field,
     and calls only `manage`, none of which returns a value. Its look is for a person."""
     origin = [p['url'] for p in preview['pages'] if '//vault.' in (p['url'] or '')][0]
     port = preview['mcp']['url'].split(':')[2].split('/')[0]
@@ -90,9 +90,6 @@ def page_files(preview):
         'http://localhost:' + port + '/' + path, headers={'Host': 'vault.localhost:' + port})).read().decode()
     html, js = fetch('index.html'), fetch('app.js')
     assert 'id="value" name="value" type="password"' in html, origin
-    # The submit handler clears the value field before it calls manage.set.
-    submit = js[js.index("form.addEventListener('submit'"):]
-    assert submit.index("valueInput.value = '';") < submit.index("manage('set'"), submit
     # F-PAGE-1 to 3, F-PAGE-5: what the page draws: the hidden-environment note, the reference's
     # variable name, the callers, and the log's columns, with a bad key shown without its text.
     assert "'hides the environment value'" in js and 'info.typed && info.environment' in js
