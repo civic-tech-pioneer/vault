@@ -38,4 +38,5 @@ print(sys.argv[1], "ok" if d["ok"] else "FAILED", "unit", (r.get("unit") or {}).
 if not d["ok"]:
     print(json.dumps(d["errors"], indent=1)); sys.exit(1)' "$dir"
 done
+node tests/page.test.js  # the page's form, list and log (TECHNICAL 5)
 python3 tests/live.py
