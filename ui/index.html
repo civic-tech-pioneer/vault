@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vault</title>
+<link rel="stylesheet" href="drift.css">
+<link rel="stylesheet" href="vault.css">
+</head>
+<body>
+<main>
+<section class="card">
+<h1>Vault</h1>
+<p class="hint">Your keys, for the mods you granted, for the keys their scope names. A value is never shown again once you type it.</p>
+<form id="add" class="row" autocomplete="off">
+  <div class="field"><label for="key">Key</label><input id="key" name="key" placeholder="jev.key" spellcheck="false" required></div>
+  <div class="field"><label for="value">Value</label><input id="value" name="value" type="password" required></div>
+  <button id="save" class="pri" type="submit">Save</button>
+</form>
+<p class="hint">Or export <code>WATANE_VAULT_JEV_KEY</code> before you start watane: it gives the key <code>jev.key</code>. A typed value wins. Typing <code>${WATANE_VAULT_JEV_KEY}</code> reads that variable at each use.</p>
+<p id="error" class="err" role="alert"></p>
+</section>
+<section class="card">
+<h2>Keys</h2>
+<table id="keys"><thead><tr><th>Key</th><th>Source</th><th>Read by</th><th></th></tr></thead><tbody></tbody></table>
+<p id="no-keys" class="hint" hidden>No keys yet.</p>
+</section>
+<section class="card">
+<h2>Read log</h2>
+<p class="hint">Each read by a mod in the last 30 days, newest first. It holds no value.</p>
+<table id="log"><thead><tr><th>When</th><th>Mod</th><th>Key</th><th>Outcome</th></tr></thead><tbody></tbody></table>
+<p id="no-log" class="hint" hidden>No reads yet.</p>
+</section>
+</main>
+<script src="/watane.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
