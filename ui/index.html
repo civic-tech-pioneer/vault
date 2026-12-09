@@ -14,7 +14,7 @@
 <p class="hint">Your keys, for the mods you granted, for the keys their scope names. A value is never shown again once you type it.</p>
 <form id="add" class="row" autocomplete="off">
   <div class="field"><label for="key">Key</label><input id="key" name="key" placeholder="jev.key" spellcheck="false" required></div>
-  <div class="field"><label for="value">Value</label><input id="value" name="value" type="password" required></div>
+  <div class="field"><label for="value">Value</label><input id="value" name="value" type="password" autocomplete="new-password" required></div>
   <button id="save" class="pri" type="submit">Save</button>
 </form>
 <p class="hint">Or export <code>WATANE_VAULT_JEV_KEY</code> before you start watane: it gives the key <code>jev.key</code>. A typed value wins. Typing <code>${WATANE_VAULT_JEV_KEY}</code> reads that variable at each use.</p>

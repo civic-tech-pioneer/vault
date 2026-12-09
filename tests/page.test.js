@@ -9,6 +9,7 @@ const vm = require('vm');
 
 const SOURCE = fs.readFileSync(path.join(__dirname, '..', 'ui', 'app.js'), 'utf8');
 const SECRET = 'typed-page-secret-9d41';
+const GENERIC = 'That did not work. Try again; if it goes on, restart watane.';
 
 class El {
   constructor(tag) {
@@ -36,7 +37,8 @@ function load(replies) {
     call(fn, args) {
       calls.push({ fn, args });
       const reply = replies[fn];
-      return Promise.resolve(typeof reply === 'function' ? reply(args) : reply);
+      // A reply function may throw: the call then rejects, as a transport error does.
+      return new Promise((resolve) => resolve(typeof reply === 'function' ? reply(args) : reply));
     },
     on() {},
   };
@@ -137,9 +139,83 @@ async function draws() {
   assert.ok(page.calls.every((c) => c.fn.startsWith('manage.')), page.calls);
 }
 
+// F-SECRET-1 (vault#9): the page shows only its own texts for a failed call, so a host error that
+// echoed the call's args cannot put a value on the page.
+async function unknownErrShowsGenericText() {
+  const page = load({ 'manage.list': { ok: [] }, 'manage.log': { ok: [] }, 'manage.set': { err: 'host said ' + SECRET } });
+  await settle();
+  page.ids.key.value = 'jev.key';
+  page.ids.value.value = SECRET;
+  page.ids.add.fire('submit');
+  await settle();
+  assert.strictEqual(page.ids.error.textContent, GENERIC);
+  assert.strictEqual(page.ids.value.value, SECRET);
+  assert.ok(!page.text().includes(SECRET), page.text());
+  assert.ok(!page.logged.join('\n').includes(SECRET), page.logged);
+}
+
+async function rejectedCallShowsGenericText() {
+  const page = load({
+    'manage.list': { ok: [] }, 'manage.log': { ok: [] },
+    'manage.set': (args) => { throw new Error('call failed: ' + JSON.stringify(args)); },
+  });
+  await settle();
+  page.ids.key.value = 'jev.key';
+  page.ids.value.value = SECRET;
+  page.ids.add.fire('submit');
+  await settle();
+  // F-SECRET-1: a transport error's message, here holding the args, never reaches the page.
+  assert.strictEqual(page.ids.error.textContent, GENERIC);
+  assert.ok(!page.text().includes(SECRET), page.text());
+  assert.ok(!page.logged.join('\n').includes(SECRET), page.logged);
+}
+
+async function failedReadShowsGenericText() {
+  for (const fn of ['manage.list', 'manage.log']) {
+    const replies = { 'manage.list': { ok: [] }, 'manage.log': { ok: [] } };
+    replies[fn] = () => { throw new Error('read failed near ' + SECRET); };
+    const page = load(replies);
+    await settle();
+    // F-SECRET-1: a failed list or log shows the generic text, not the error's.
+    assert.strictEqual(page.ids.error.textContent, GENERIC, fn);
+    assert.ok(!page.text().includes(SECRET), page.text());
+    assert.ok(!page.logged.join('\n').includes(SECRET), page.logged);
+  }
+}
+
+async function emptyRepliesShowNotes() {
+  const page = load({ 'manage.list': { ok: [] }, 'manage.log': { ok: [] } });
+  await settle();
+  // F-PAGE-1, F-PAGE-5 (vault#9 P1.2): no keys and no reads say so.
+  assert.strictEqual(page.ids['no-keys'].hidden, false);
+  assert.strictEqual(page.ids['no-log'].hidden, false);
+}
+
+async function replaceClearsValue() {
+  const page = load({ 'manage.list': { ok: LIST }, 'manage.log': { ok: [] } });
+  await settle();
+  page.ids.key.value = 'other.key';
+  page.ids.value.value = SECRET;
+  const row = page.bodies['#keys tbody'].children[1];
+  const replace = row.children[3].children.find((b) => b.textContent === 'Replace');
+  replace.fire('click');
+  // F-PAGE-4, F-SECRET-1 (vault#9 P1.3): Replace names the key and empties the value field.
+  assert.strictEqual(page.ids.key.value, 'jev.key');
+  assert.strictEqual(page.ids.value.value, '');
+}
+
+function valueFieldNotSaved() {
+  const html = fs.readFileSync(path.join(__dirname, '..', 'ui', 'index.html'), 'utf8');
+  const field = html.match(/<input id="value"[^>]*>/);
+  // F-SECRET-1 (vault#9 P1.6): browsers are asked not to offer to save the value.
+  assert.ok(field && /type="password"/.test(field[0]) && /autocomplete="new-password"/.test(field[0]), field);
+}
+
 (async () => {
-  for (const test of [refusedKeyKeepsValue, refusedValueKeepsValue, draws]) {
+  for (const test of [refusedKeyKeepsValue, refusedValueKeepsValue, draws, unknownErrShowsGenericText,
+    rejectedCallShowsGenericText, failedReadShowsGenericText, emptyRepliesShowNotes, replaceClearsValue,
+    valueFieldNotSaved]) {
     await test();
   }
-  console.log('page: refused save keeps the value, ok clears it, list and log drawn: passed');
+  console.log('page: refused save keeps the value, ok clears it, list and log drawn, only known error texts: passed');
 })().catch((error) => { console.error(error); process.exit(1); });

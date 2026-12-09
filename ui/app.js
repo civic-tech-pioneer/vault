@@ -13,21 +13,23 @@ const SAY = {
   'not-typed': 'That key has no typed value to delete.',
   'not-page': 'Only the vault page manages keys.',
 };
+// Any other failure (an unknown case, a rejected call) shows this, never the error's own words: a
+// host error that echoed the call's args would otherwise put the value on the page (vault#9).
+const GENERIC = 'That did not work. Try again; if it goes on, restart watane.';
 const SOURCE = { typed: 'typed', environment: 'environment', missing: 'missing' };
 const OUTCOME = { read: 'read', 'not-found': 'not found', 'not-in-scope': 'refused: not in scope', 'bad-key': 'refused: bad key' };
 
 const say = (text) => { alertBox.textContent = text || ''; };
-const fail = (error) => say(error && error.message ? error.message : String(error));
 
 // A manage call: resolves with the ok value, or shows the refusal and rejects.
 function manage(fn, args) {
   return watane.call('manage.' + fn, args || null).then((result) => {
     if (result && Object.prototype.hasOwnProperty.call(result, 'err')) {
-      say(SAY[result.err] || result.err);
-      throw new Error(result.err);
+      say(Object.prototype.hasOwnProperty.call(SAY, result.err) ? SAY[result.err] : GENERIC);
+      throw new Error('refused');
     }
     return result ? result.ok : result;
-  }, (error) => { fail(error); throw error; });
+  }, () => { say(GENERIC); throw new Error('failed'); });
 }
 
 function cell(row, text, className) {

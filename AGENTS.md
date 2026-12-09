@@ -24,8 +24,9 @@ the demo.
 
 ## Tests
 
-`./check.sh` is the gate (about 25 s warm, 90 s cold): docs, spec-lint, the shared copies, `cargo
-fmt` and `clippy` of each crate, `watane-dev test` of the vault, the fake and both fixtures, the page test (`node`), then
+`./check.sh` is the gate (about 25 s warm, 90 s cold): docs, spec-lint, `tests/gate.test.sh` (the
+gate stops on a failing spec-lint), the shared copies, `cargo fmt` and `clippy` of each crate,
+`watane-dev test` of the vault, the fake and both fixtures, the page test (`node`), then
 `tests/live.py`, the J1 journey in a real preview on both mods. It needs `watane-dev` and `watane`
 of the version CI pins (`.github/workflows/factory-ci.yml`); a cloud session installs them at start
 (`.claude/factory/cloud-setup.sh`). A contract step runs as the page, so a scoped read is proven in
