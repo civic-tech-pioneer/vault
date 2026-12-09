@@ -1,0 +1,9 @@
+/* The vault page's layout, on the tokens of drift.css. */
+main { display: grid; gap: var(--space-4); max-width: 960px; margin: 0 auto; }
+.row { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: end; margin-bottom: var(--space-3); }
+.row .field { flex: 1 1 200px; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+th { text-align: left; font: 500 12px/1.3 var(--f-mono); text-transform: uppercase; letter-spacing: .06em; color: var(--muted); padding: 6px 8px; }
+td { padding: 8px; border-top: 1px solid var(--line); vertical-align: top; overflow-wrap: anywhere; }
+td.actions { white-space: nowrap; text-align: right; }
+.key { font-family: var(--f-mono); }
