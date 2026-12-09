@@ -6,6 +6,15 @@ Kept by the deputy (`/deputy`). The factory's process: `.claude/factory/README.m
 
 ## Sketched
 
+### S440 vault: upkeep: the page shows only known error texts (#9)
+Sketched 2026-12-09 ~05:10 UTC by Deputy Rock. Upkeep lane (guard first, then polish). Builder Claude, reviewer Claude. The PR says `Fixes #9`.
+1. Guard: the page shows only the known texts for `manage` errors and a generic text for anything else, so no host error can put a typed value on the page (F-SECRET-1); a test feeds an error that echoes a value and finds the value nowhere on the page.
+2. The r1 polish of vault#9, each pinned by a test where it is a behaviour; R1.2 recorded under TECHNICAL 4.
+- Touches: `ui/`, `tests/`, `spec/TECHNICAL.md` 4.
+- Constraints: no interface change (`wit/` untouched); watane `v0.1.5-rc.3`.
+- Size: upkeep, exempt from the size rule.
+
+
 ## Done
 
 - S439 (upkeep, S435 polish): done 2026-12-09 (vault#8, c3f6db7e). Fixes #4 (a refused key keeps the typed value) and #5. Builder and reviewer Claude; r1 0/6 approve. Accepted R1.2 (a save clears edits made during it); R1.1 guard and polish in vault#9.
