@@ -81,6 +81,20 @@ pub fn lookup(typed: &Typed, scope: &Scope, key: &str) -> Result<Lookup, Outcome
     })
 }
 
+/// The whole read decision (F-READ-1 to 4, F-KEY-5, F-KEY-6): `lookup`, then the value, the
+/// environment read through `env_get`; no value is `not-found`.
+pub fn resolve(
+    typed: &Typed,
+    scope: &Scope,
+    key: &str,
+    env_get: impl Fn(&str) -> Option<String>,
+) -> Result<String, Outcome> {
+    match lookup(typed, scope, key)? {
+        Lookup::Value(value) => Ok(value),
+        Lookup::Env(name) => env_get(&name).ok_or(Outcome::NotFound),
+    }
+}
+
 /// Appends an entry, after dropping entries older than 30 days and the oldest beyond 2000.
 pub fn append(log: &mut Vec<Entry>, entry: Entry) {
     let cutoff = entry.at.saturating_sub(LOG_KEEP_MS);
@@ -174,7 +188,8 @@ pub fn list(typed: &Typed, env_names: &[String], callers: &Callers) -> Vec<Row> 
 }
 
 /// The keys a caller may list (F-READ-5): each typed key whose value resolves and each
-/// environment key, covered by the scope, sorted and unique.
+/// environment key with no typed value (a typed value hides it, F-KEY-5), covered by the scope,
+/// sorted and unique.
 pub fn keys(typed: &Typed, env_names: &[String], scope: &Scope) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
     for (key, value) in typed {
@@ -186,7 +201,12 @@ pub fn keys(typed: &Typed, env_names: &[String], scope: &Scope) -> Vec<String> {
             out.push(key.clone());
         }
     }
-    out.extend(env_names.iter().filter_map(|n| rules::key_of_env(n)));
+    out.extend(
+        env_names
+            .iter()
+            .filter_map(|n| rules::key_of_env(n))
+            .filter(|k| !typed.contains_key(k)),
+    );
     out.retain(|k| scope.covers(k));
     out.sort();
     out.dedup();
@@ -251,6 +271,32 @@ mod tests {
         );
     }
 
+    /// F-READ-1, F-READ-3, F-KEY-6: resolve gives the value, or not-found for an absent key and
+    /// for a dangling reference (which hides the key's own variable, F-KEY-5).
+    #[test]
+    fn f_read_3_resolve() {
+        let all = Scope::parse(Some("*"));
+        let t = typed(&[
+            ("jev.key", "typed"),
+            ("ref.ok", "${WATANE_VAULT_PRESENT}"),
+            ("ref.gone", "${WATANE_VAULT_ABSENT}"),
+        ]);
+        let env = |name: &str| match name {
+            "WATANE_VAULT_PRESENT" => Some("present-value".to_string()),
+            "WATANE_VAULT_ENV_KEY" => Some("env-value".to_string()),
+            "WATANE_VAULT_REF_GONE" => Some("hidden-value".to_string()),
+            _ => None,
+        };
+        assert_eq!(resolve(&t, &all, "jev.key", env), Ok("typed".into()));
+        assert_eq!(resolve(&t, &all, "ref.ok", env), Ok("present-value".into()));
+        assert_eq!(resolve(&t, &all, "env.key", env), Ok("env-value".into()));
+        assert_eq!(resolve(&t, &all, "absent.key", env), Err(Outcome::NotFound));
+        assert_eq!(resolve(&t, &all, "ref.gone", env), Err(Outcome::NotFound));
+        let jev = Scope::parse(Some("jev.key"));
+        assert_eq!(resolve(&t, &jev, "env.key", env), Err(Outcome::NotInScope));
+        assert_eq!(resolve(&t, &jev, "Bad Key", env), Err(Outcome::BadKey));
+    }
+
     /// F-READ-5: keys lists existing covered keys, sorted; an unresolved reference does not exist.
     #[test]
     fn f_read_5_keys() {
@@ -307,6 +353,23 @@ mod tests {
         );
         let kept: Vec<_> = log.iter().map(|e| e.key.clone().unwrap()).collect();
         assert_eq!(kept, vec!["kept.key", "new.key"]);
+
+        // Exactly 30 days old is kept; one ms more is dropped.
+        let mut log = vec![
+            entry(10, "a", "edge.key", Outcome::Read),
+            entry(11, "a", "inside.key", Outcome::Read),
+        ];
+        append(
+            &mut log,
+            entry(10 + LOG_KEEP_MS, "a", "new.key", Outcome::Read),
+        );
+        assert_eq!(log.len(), 3);
+        append(
+            &mut log,
+            entry(11 + LOG_KEEP_MS, "a", "next.key", Outcome::Read),
+        );
+        let kept: Vec<_> = log.iter().map(|e| e.key.clone().unwrap()).collect();
+        assert_eq!(kept, vec!["inside.key", "new.key", "next.key"]);
 
         let mut log = Vec::new();
         for i in 0..(LOG_MAX as u64 + 5) {

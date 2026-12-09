@@ -113,7 +113,8 @@ Realises: F-KEY-2, F-KEY-3, F-KEY-5, F-KEY-8, F-READ-*, F-SCOPE-2, F-SECRET-1 to
    step 4's `ok`.
 
 **`read.keys()`**: none for no scope; else each typed key whose value resolves and each key of
-`env.names()`, covered by the scope, sorted, unique. Not logged.
+`env.names()` that has no typed value (a typed value hides it), covered by the scope, sorted,
+unique. Not logged.
 
 **`manage`**: every function first checks `caller.who` is `page`, else `not-page`, before any read
 or write. `set` checks the key and the value, then writes `typed`. `delete` of a key with no typed
