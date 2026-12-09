@@ -9,7 +9,7 @@ cd "$(dirname "$0")"
 # The fake shares these byte for byte (TECHNICAL 2).
 cmp logic/src/rules.rs fake/logic/src/rules.rs
 cmp wit/read.wit fake/wit/read.wit
-cmp tests/read.json fake/tests/read.json
+cmp tests/read.json fake/tests/read.json  # F-FAKE-2: one contract file for both mods
 for crate in logic fake/logic tests/fixtures/consumer-scoped/logic tests/fixtures/consumer-none/logic; do
   cargo fmt --manifest-path "$crate/Cargo.toml" --check
   cargo clippy --quiet --manifest-path "$crate/Cargo.toml" --target wasm32-wasip2 --all-targets -- -D warnings
@@ -22,6 +22,10 @@ for dir in . fake tests/fixtures/consumer-scoped tests/fixtures/consumer-none; d
 import json, sys
 d = json.load(sys.stdin)
 r = d["result"] or {}
+grants = {".": ["storage", "env WATANE_VAULT_"], "fake": ["storage"]}.get(sys.argv[1])
+# F-SECRET-4: no network grant; F-FAKE-3: the fake has no environment either.
+if grants is not None and d["ok"] and sorted(r["check"]["grants"]) != sorted(grants):
+    print(sys.argv[1], "grants", r["check"]["grants"], "expected", grants); sys.exit(1)
 print(sys.argv[1], "ok" if d["ok"] else "FAILED", "unit", (r.get("unit") or {}).get("passed"),
       "contract", (r.get("contract") or {}).get("passed"), d["warnings"] or "")
 if not d["ok"]:
