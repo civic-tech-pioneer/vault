@@ -1,0 +1,8 @@
+package mods:vault@0.1.0;
+
+world vault {
+  import watane:host/state@0.1.0;
+  import watane:host/caller@0.1.0;
+  export read;
+  export script;
+}

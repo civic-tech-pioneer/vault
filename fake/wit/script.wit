@@ -1,0 +1,13 @@
+package mods:vault@0.1.0;
+
+/// The fixture values of the scripted vault. Only a page or an agent sets them; a mod gets
+/// not-allowed (TECHNICAL 2).
+interface script {
+  enum script-error { bad-key, bad-value, not-allowed }
+  /// Sets the fixture value of a key.
+  put: func(key: string, value: string) -> result<_, script-error>;
+  /// Forgets the fixture value of a key.
+  remove: func(key: string) -> result<_, script-error>;
+  /// Every key that has a fixture value, sorted.
+  keys: func() -> result<list<string>, script-error>;
+}
