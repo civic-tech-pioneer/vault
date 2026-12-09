@@ -20,11 +20,14 @@ FIXTURES = os.path.join(ROOT, 'tests', 'fixtures')
 TYPED = 'typed-jev-secret-1f9a'
 REPLACED = 'typed-jev-secret-2c7d'
 ENV = {'WATANE_VAULT_GH_TOKEN': 'env-gh-secret-83b1', 'WATANE_VAULT_JEV_KEY': 'env-jev-secret-5e02'}
-SECRETS = [TYPED, REPLACED] + list(ENV.values())
+# Set in the host environment of watane-dev, never in the fixture: a preview must not see it.
+HOST_ONLY = {'WATANE_VAULT_HOST_ONLY': 'host-only-secret-77c4'}
+SECRETS = [TYPED, REPLACED] + list(ENV.values()) + list(HOST_ONLY.values())
 
 
 def dev(*args):
-    out = subprocess.run(['watane-dev', *args, '--json'], text=True, capture_output=True)
+    out = subprocess.run(['watane-dev', *args, '--json'], text=True, capture_output=True,
+                         env={**os.environ, **HOST_ONLY})
     result = json.loads(out.stdout.splitlines()[-1])
     assert result['ok'], (args, result['errors'])
     return result['result']
@@ -87,7 +90,18 @@ def page_files(preview):
         'http://localhost:' + port + '/' + path, headers={'Host': 'vault.localhost:' + port})).read().decode()
     html, js = fetch('index.html'), fetch('app.js')
     assert 'id="value" name="value" type="password"' in html, origin
-    assert "valueInput.value = '';" in js
+    # The submit handler clears the value field before it calls manage.set.
+    submit = js[js.index("form.addEventListener('submit'"):]
+    assert submit.index("valueInput.value = '';") < submit.index("manage('set'"), submit
+    # F-PAGE-1 to 3, F-PAGE-5: what the page draws: the hidden-environment note, the reference's
+    # variable name, the callers, and the log's columns, with a bad key shown without its text.
+    assert "'hides the environment value'" in js and 'info.typed && info.environment' in js
+    assert "'reads ' + info.reference" in js
+    assert "info.callers.join(', ')" in js
+    assert '<th>Key</th><th>Source</th><th>Read by</th>' in html
+    assert '<th>When</th><th>Mod</th><th>Key</th><th>Outcome</th>' in html
+    for drawn in ["entry['at-ms']", 'entry.caller', "entry.key === null ? '(bad key)'", 'OUTCOME[entry.outcome]']:
+        assert drawn in js, drawn
     called = sorted(set(re.findall(r"manage\('([a-z]+)'", js)))
     assert called == ['delete', 'list', 'log', 'set'], called
     assert 'watane.call(' in js and js.count('watane.call(') == 1
@@ -115,7 +129,7 @@ def journey(provider, real):
             # F-FAKE-1: a maker's agent scripts the fake.
             for key, value in [('jev.key', TYPED), ('gh.token', ENV['WATANE_VAULT_GH_TOKEN'])]:
                 put = tool(preview, 'vault_script_put', {'key': key, 'value': value})
-                assert not (isinstance(put, tuple) and put[0] == 'error'), put
+                assert put == 'set ' + key, put
 
         # F-READ-1, F-KEY-5: the scoped consumer reads the typed value, which wins over the environment.
         assert get('consumer-scoped', 'jev.key') == 'ok:' + TYPED
@@ -132,19 +146,27 @@ def journey(provider, real):
         if real:
             page_files(preview)
         if not real:
+            # F-FAKE-1: the agent forgets a fixture value; the scoped consumer still reads its own.
+            assert tool(preview, 'vault_script_remove', {'key': 'gh.token'}) == 'removed gh.token'
+            assert get('consumer-scoped', 'jev.key') == 'ok:' + TYPED
             # The fake keeps no log and has no manage (TECHNICAL 4).
             return
 
         # F-SECRET-3: an agent is refused the managing functions.
         assert tool(preview, 'vault_manage_list') == ('error', 'not-page')
         assert tool(preview, 'vault_manage_set', {'key': 'x.y', 'value': 'v'}) == ('error', 'not-page')
+        assert tool(preview, 'vault_manage_delete', {'key': 'jev.key'}) == ('error', 'not-page')
+        assert tool(preview, 'vault_manage_log') == ('error', 'not-page')
+        # The refused delete left the typed value.
+        assert {r['key']: r for r in page(preview, 'vault', 'manage.list')['ok']}['jev.key']['typed']
         # F-READ-6: an agent reads nothing either.
         assert tool(preview, 'vault_read_get', {'key': 'jev.key'}) == ('error', 'not-in-scope')
 
         listed = page(preview, 'vault', 'manage.list')
         no_secret('list', listed)
         rows = {row['key']: row for row in listed['ok']}
-        # F-FAKE-3: the preview's vault sees the fixture variables and nothing of the host's.
+        # F-FAKE-3: the preview's vault sees the fixture variables and nothing of the host's
+        # (HOST_ONLY would list as host.only).
         assert sorted(rows) == ['gh.token', 'jev.key'], sorted(rows)
         # F-PAGE-1, F-PAGE-2, F-PAGE-3: sources, the hidden environment value, callers per key.
         assert rows['jev.key']['source'] == 'typed' and rows['jev.key']['environment'], rows

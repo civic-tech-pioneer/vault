@@ -33,10 +33,46 @@ fn may_script(who: &str) -> bool {
     who == "page" || who.starts_with("agent:")
 }
 
-fn scripted() -> Result<(), script::ScriptError> {
-    may_script(&caller::who())
+fn scripted(who: &str) -> Result<(), script::ScriptError> {
+    may_script(who)
         .then_some(())
         .ok_or(script::ScriptError::NotAllowed)
+}
+
+/// `script.put` for the caller `who`, on `script`; the gate first (F-FAKE-1).
+fn put_as(
+    who: &str,
+    script: &mut Script,
+    key: String,
+    value: String,
+) -> Result<String, script::ScriptError> {
+    scripted(who)?;
+    if !rules::valid_key(&key) {
+        return Err(script::ScriptError::BadKey);
+    }
+    // No environment here: a reference is refused like any bad value.
+    if rules::check_value(&value) != Ok(None) {
+        return Err(script::ScriptError::BadValue);
+    }
+    let said = format!("set {key}");
+    script.insert(key, value);
+    Ok(said)
+}
+
+/// `script.remove` for the caller `who`, on `script`; the gate first (F-FAKE-1).
+fn remove_as(who: &str, script: &mut Script, key: &str) -> Result<String, script::ScriptError> {
+    scripted(who)?;
+    if !rules::valid_key(key) {
+        return Err(script::ScriptError::BadKey);
+    }
+    script.remove(key);
+    Ok(format!("removed {key}"))
+}
+
+/// `script.keys` for the caller `who`; the gate first (F-FAKE-1).
+fn keys_as(who: &str, script: &Script) -> Result<Vec<String>, script::ScriptError> {
+    scripted(who)?;
+    Ok(script.keys().cloned().collect())
 }
 
 /// The read decision of the vault, on the script (F-READ-1 to 4).
@@ -67,35 +103,22 @@ impl read::Guest for Mod {
 }
 
 impl script::Guest for Mod {
-    fn put(key: String, value: String) -> Result<(), script::ScriptError> {
-        scripted()?;
-        if !rules::valid_key(&key) {
-            return Err(script::ScriptError::BadKey);
-        }
-        // No environment here: a reference is refused like any bad value.
-        if rules::check_value(&value) != Ok(None) {
-            return Err(script::ScriptError::BadValue);
-        }
+    fn put(key: String, value: String) -> Result<String, script::ScriptError> {
         let mut script = load();
-        script.insert(key, value);
+        let said = put_as(&caller::who(), &mut script, key, value)?;
         save(&script);
-        Ok(())
+        Ok(said)
     }
 
-    fn remove(key: String) -> Result<(), script::ScriptError> {
-        scripted()?;
-        if !rules::valid_key(&key) {
-            return Err(script::ScriptError::BadKey);
-        }
+    fn remove(key: String) -> Result<String, script::ScriptError> {
         let mut script = load();
-        script.remove(&key);
+        let said = remove_as(&caller::who(), &mut script, &key)?;
         save(&script);
-        Ok(())
+        Ok(said)
     }
 
     fn keys() -> Result<Vec<String>, script::ScriptError> {
-        scripted()?;
-        Ok(load().into_keys().collect())
+        keys_as(&caller::who(), &load())
     }
 }
 
@@ -113,6 +136,43 @@ mod tests {
         for other in ["mod:consumer", "host", "", "agent"] {
             assert!(!may_script(other), "{other}");
         }
+    }
+
+    /// F-FAKE-1: put, remove and keys refuse a mod before anything else, and leave the script
+    /// as it was; an agent passes the gate.
+    #[test]
+    fn f_fake_1_script_gate() {
+        let mut script: Script = [("jev.key".to_string(), "fixture-jev".to_string())].into();
+        let before = script.clone();
+        for who in ["mod:consumer", "host", ""] {
+            assert_eq!(
+                put_as(who, &mut script, "a.b".into(), "v".into()),
+                Err(script::ScriptError::NotAllowed)
+            );
+            assert_eq!(
+                put_as(who, &mut script, "Bad".into(), "v".into()),
+                Err(script::ScriptError::NotAllowed)
+            );
+            assert_eq!(
+                remove_as(who, &mut script, "jev.key"),
+                Err(script::ScriptError::NotAllowed)
+            );
+            assert_eq!(keys_as(who, &script), Err(script::ScriptError::NotAllowed));
+        }
+        assert_eq!(script, before);
+        assert_eq!(
+            put_as("agent:claude", &mut script, "a.b".into(), "v".into()),
+            Ok("set a.b".into())
+        );
+        assert_eq!(
+            keys_as("page", &script),
+            Ok(vec!["a.b".to_string(), "jev.key".to_string()])
+        );
+        assert_eq!(
+            remove_as("agent:claude", &mut script, "a.b"),
+            Ok("removed a.b".into())
+        );
+        assert_eq!(script, before);
     }
 
     /// F-FAKE-1, F-READ-1 to 5: the vault's read rules on the script.

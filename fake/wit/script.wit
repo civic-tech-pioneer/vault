@@ -4,10 +4,10 @@ package mods:vault@0.1.0;
 /// not-allowed (TECHNICAL 2).
 interface script {
   enum script-error { bad-key, bad-value, not-allowed }
-  /// Sets the fixture value of a key.
-  put: func(key: string, value: string) -> result<_, script-error>;
-  /// Forgets the fixture value of a key.
-  remove: func(key: string) -> result<_, script-error>;
+  /// Sets the fixture value of a key; a short confirmation, never the value.
+  put: func(key: string, value: string) -> result<string, script-error>;
+  /// Forgets the fixture value of a key; a short confirmation.
+  remove: func(key: string) -> result<string, script-error>;
   /// Every key that has a fixture value, sorted.
   keys: func() -> result<list<string>, script-error>;
 }
