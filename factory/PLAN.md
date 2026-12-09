@@ -6,16 +6,9 @@ Kept by the deputy (`/deputy`). The factory's process: `.claude/factory/README.m
 
 ## Sketched
 
-### S439 vault: upkeep: S435 polish
-Sketched 2026-12-09 ~04:40 UTC by Deputy Rock. Upkeep lane (polish; the main line waits on watane A4 for V-R). Builder Claude (no codex_env), reviewer Claude. Each outcome is its issue's own check; the PR says `Fixes #4`, `Fixes #5`.
-1. #4: a key the page refuses keeps the typed value in its field; the value never reaches a log, an error or the page's text (F-SECRET-1).
-2. #5: P2.1 to P2.6 as the issue lists them, each pinned by a test that fails without it where it is a behaviour.
-- Touches: `ui/`, `tests/`, `check.sh`, `logic/src/lib.rs`, `fake/`, `spec/TECHNICAL.md` 2 and 4.
-- Constraints: no interface change (`wit/` untouched); watane `v0.1.5-rc.3`.
-- Size: upkeep, exempt from the size rule.
-
-
 ## Done
+
+- S439 (upkeep, S435 polish): done 2026-12-09 (vault#8, c3f6db7e). Fixes #4 (a refused key keeps the typed value) and #5. Builder and reviewer Claude; r1 0/6 approve. Accepted R1.2 (a save clears edits made during it); R1.1 guard and polish in vault#9.
 
 - S435 (ST7a, initiative part collective-stack / P23): done 2026-12-09 (vault#3, 6d79b566). The vault page, typed and environment keys, `mods:vault@0.1.0` `read` with scopes, callers and a 30-day read log, the scripted fake; spec chain written. Builder Claude, reviewer Claude (no codex_env); r1 2/12, r2 0/6 approve. Accepted: R1.1 (TECHNICAL 6 Not protected), R1.3, R2.1. Follow-ups vault#4, vault#5; watane#561 (R1.2).
 
