@@ -73,11 +73,12 @@ exists (`hides environment` is `typed` and `environment`). `reference`: the vari
 names, a name and never a value.
 
 The fake's `fake/wit/script.wit`: `put(key, value) -> result<string, script-error>`,
-`remove(key) -> result<string, script-error>` (each `ok` a short confirmation, such as
-`set jev.key`, never the value), `keys() -> result<list<string>, script-error>`, with
+`remove(key) -> result<string, script-error>` (each `ok` a short confirmation, never the value:
+`set jev.key`; `removed jev.key`, or `not set jev.key` when it had no fixture value), `keys() -> result<list<string>, script-error>`, with
 `script-error` `bad-key`,
 `bad-value`, `not-allowed`; only a page or an agent may call it (`caller.who` is `page` or starts
-with `agent:`).
+with `agent:`). `page` includes watane's contract harness, whose steps run as the page (watane dev
+9): `fake/tests/script.json` scripts the fake that way.
 
 ## 3. Formats
 
