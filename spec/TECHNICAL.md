@@ -126,8 +126,9 @@ recorded callers' scopes; `source` is `typed` when the typed value resolves, `en
 a variable gives it, else `missing`; `callers` are the recorded identities whose scope covers the
 key, sorted. `log` returns the entries newest first.
 
-**The page** (`ui/`): a form (key, a password field for the value) calls `manage.set` and then
-clears the field; a table from `manage.list` (key, source, a note when a typed value hides an
+**The page** (`ui/`): a form (key, a password field for the value) calls `manage.set` and clears
+both fields once it succeeds; a refusal keeps them, the value still in its password field, so the
+person corrects the key without typing the secret again, and says why in words that hold no value; a table from `manage.list` (key, source, a note when a typed value hides an
 environment value, the reference's variable, callers, replace and delete); the read log from
 `manage.log`. It re-reads on `changed`. No call returns a value, so the page cannot show one.
 
@@ -148,12 +149,13 @@ Realises: F-FAKE-2
 |---|---|---|
 | unit (Wasm) | `logic/src/*.rs`, `fake/logic/src/*.rs` | key form, environment mapping, scope rule, value form, log pruning, the list join |
 | contract | `tests/read.json` = `fake/tests/read.json` (byte-identical), `tests/manage.json`, `fake/tests/script.json` | the read interface from a caller with no scope, on both mods; the managing functions; the fake's script |
+| page | `tests/page.test.js` (node, a scripted `watane` and a small DOM) | the page's form (a refused save keeps the value, a saved one clears it) and what it draws from `manage.list` and `manage.log` |
 | live preview | `tests/live.py` | the J1 journey on the vault and on the fake: a scoped and an unscoped fixture consumer, an environment fixture, the page's list and log, an agent refused `manage` |
 
 A contract step runs as the page, and watane's harness has no caller-scope fake (watane dev 9), so
 a scoped read is proven in unit tests and in the live preview, not in the contract files.
 `./check.sh` is the gate: docs, spec-lint, the copies, `cargo fmt` and `clippy` of each crate,
-`watane-dev test` of each mod and fixture, then `tests/live.py`.
+`watane-dev test` of each mod and fixture, `tests/page.test.js`, then `tests/live.py`.
 
 ## 6. Security
 
