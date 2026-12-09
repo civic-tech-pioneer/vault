@@ -7,7 +7,7 @@ mod store;
 
 use exports::mods::vault::{manage, read};
 use rules::Scope;
-use store::{Callers, Entry, Lookup, Outcome, Seen, Source, Typed};
+use store::{Callers, Entry, Outcome, Seen, Source, Typed};
 use watane::host::{caller, env, state};
 
 struct Mod;
@@ -57,30 +57,30 @@ impl read::Guest for Mod {
         // The scope of this call decides; the recorded one is for the page only (F-SCOPE-2).
         let scope_text = caller::request_scope();
         let scope = Scope::parse(scope_text.as_deref());
-        let typed: Typed = load(TYPED);
-        let answer = match store::lookup(&typed, &scope, &key) {
-            Err(outcome) => Err(outcome),
-            Ok(Lookup::Value(value)) => Ok(value),
-            Ok(Lookup::Env(name)) => env::get(&name).ok_or(Outcome::NotFound),
-        };
-        if by_mod {
-            let at = now_ms();
-            let identity = caller::identity();
+        let at = now_ms();
+        // A bad key ends the read at step 1, before the caller is recorded (TECHNICAL 4).
+        if by_mod && rules::valid_key(&key) {
             let mut callers: Callers = load(CALLERS);
             callers.insert(
-                identity.clone(),
+                caller::identity(),
                 Seen {
                     scope: scope_text.unwrap_or_default(),
                     at,
                 },
             );
             save(CALLERS, &callers);
+        }
+        let answer = store::resolve(&load(TYPED), &scope, &key, |name| env::get(name));
+        if by_mod {
             let outcome = match &answer {
                 Ok(_) => Outcome::Read,
                 Err(outcome) => *outcome,
             };
             let mut log: Vec<Entry> = load(LOG);
-            store::append(&mut log, store::entry(at, &identity, &key, outcome));
+            store::append(
+                &mut log,
+                store::entry(at, &caller::identity(), &key, outcome),
+            );
             save(LOG, &log);
         }
         answer.map_err(read_error)
