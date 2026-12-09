@@ -1,0 +1,193 @@
+# Vault: technical specification
+
+How the vault realises `FUNCTIONAL.md`, on watane's host surface (`spec/` of the watane checkout:
+TECHNICAL 3, 4 and 9; host 6.15; pkg 4.2). Code cites the sections here as `(TECHNICAL n)`.
+
+## 1. Constraints
+
+Realises: – (watane's mod model and the vision's Never list)
+
+- A watane mod: a Rust logic part built to `wasm32-wasip2`, a page in `ui/`, a WIT world between
+  them; `watane-dev` checks, builds and tests it. Each call runs in a fresh instance (host 6.5), so
+  nothing survives a call except the mod's private state.
+- Crates: `wit-bindgen` and `serde_json`, as watane's template allows. No other dependency.
+- Grants, from the world (watane TECHNICAL 3): private storage, `Env { prefix = "WATANE_VAULT_" }`,
+  and `caller` (no grant). No `[http]`, no network, no `manage` of the host.
+- The host surface is watane `0.1.5-rc.3` or later (P22: `watane:host/env`,
+  `caller.request-scope`); CI pins it in `.github/workflows/factory-ci.yml`.
+
+## 2. Parts and the interface
+
+Realises: F-READ-*, F-SECRET-3, F-FAKE-*
+
+| Part | Folder | Reason to exist | Depends on |
+|---|---|---|---|
+| the vault | `.` (`mod.toml`, `wit/`, `logic/`, `ui/`, `tests/*.json`) | keeps the participant's keys and serves `read` | watane host |
+| the scripted fake | `fake/` | serves `read` from fixture values a maker sets, for previews and consumers' tests | watane host |
+| the shared rules | `logic/src/rules.rs`, a byte-identical copy in `fake/logic/src/rules.rs` | one key form, scope rule and environment mapping for both mods | none |
+| fixture consumers | `tests/fixtures/consumer-scoped/` (scope `jev.key`), `tests/fixtures/consumer-none/` (no scope) | real callers for the live test and the demo | the vault or the fake |
+| the live test | `tests/live.py` | the journey through a real preview, on both mods | `watane-dev`, `watane` |
+
+Both mods are package `mods:vault@0.1.0` and share `wit/read.wit` byte for byte. The vault adds
+`wit/manage.wit`; the fake adds `fake/wit/script.wit`. `./check.sh` compares the copies.
+
+The public interface (collective-stack C11), `wit/read.wit`:
+
+```wit
+package mods:vault@0.1.0;
+
+interface read {
+  enum error { not-found, not-in-scope, bad-key }
+  get: func(key: string) -> result<string, error>;
+  keys: func() -> list<string>;
+}
+```
+
+The vision wrote it as package `secrets:vault@0.1.0`. watane accepts only the namespace `mods` for
+a mod's package (watane pkg 4.1, rule `wit`), so the functions, types and errors are as the vision
+wrote them, under `mods:vault` (FUNCTIONAL O-1). A consumer imports `mods:vault/read@0.1.0` and
+states its scope in `mod.toml` as `[request_scopes] "mods:vault/read" = "<patterns>"`.
+
+The managing interface, `wit/manage.wit` (the vault only; never public):
+
+```wit
+interface manage {
+  enum source { typed, environment, missing }
+  record key-info {
+    key: string, source: source, typed: bool, environment: bool,
+    reference: option<string>, callers: list<string>,
+  }
+  enum outcome { read, not-found, not-in-scope, bad-key }
+  record read-entry { at-ms: u64, caller: string, key: option<string>, outcome: outcome }
+  enum manage-error { bad-key, bad-value, not-typed, not-page }
+  set: func(key: string, value: string) -> result<_, manage-error>;
+  delete: func(key: string) -> result<_, manage-error>;
+  %list: func() -> result<list<key-info>, manage-error>;
+  log: func() -> result<list<read-entry>, manage-error>;
+}
+```
+
+`typed`: a typed value exists (the page offers delete). `environment`: a variable for the key
+exists (`hides environment` is `typed` and `environment`). `reference`: the variable a reference
+names, a name and never a value.
+
+The fake's `fake/wit/script.wit`: `put(key, value) -> result<_, script-error>`,
+`remove(key) -> result<_, script-error>`, `keys() -> list<string>`, with `script-error` `bad-key`,
+`bad-value`, `not-allowed`; only a page or an agent may call it (`caller.who` is `page` or starts
+with `agent:`).
+
+## 3. Formats
+
+Realises: F-KEY-1, F-KEY-4, F-KEY-6, F-KEY-7, F-SCOPE-1, F-LOG-1 to 3
+
+All in `rules.rs` (shared) unless named.
+
+- **Key**: `[a-z0-9]+(\.[a-z0-9]+)*`, 1 to 128 bytes.
+- **Environment name of a key**: `WATANE_VAULT_` + the key in upper case with `.` as `_`. The
+  inverse: strip the prefix; the rest must match `[A-Z0-9]+(_[A-Z0-9]+)*`; lower-case it and read
+  `_` as `.`. Other names give no key. The map is one to one.
+- **Value**: 1 to 16384 bytes of UTF-8. A value that starts with `${` or ends with `}` and is not
+  exactly `${<environment name of a valid key>}` is `bad-value`; one that is, is a reference.
+- **Scope**: split on space, tab, LF, CR and `,`; empty pieces dropped. A piece is `*`, a key, or a
+  key followed by `.*`; anything else covers nothing. No scope (`none`) covers nothing.
+- **State** of the vault (`watane:host/state`), each a JSON document:
+  - `typed`: an object, key to typed value (references kept as written);
+  - `callers`: an object, caller identity to `{"scope": <text or "">, "at": <unix ms>}`;
+  - `log`: an array, oldest first, of `{"at": <unix ms>, "caller": <identity>, "key": <key or
+    null>, "outcome": "read" | "not-found" | "not-in-scope" | "bad-key"}`; at each append, entries
+    with `at` older than 30 days (2,592,000,000 ms) are dropped, then the oldest beyond 2000.
+  A missing or unreadable document reads as empty.
+- **State** of the fake: `script`, an object, key to fixture value.
+
+## 4. Behaviour
+
+Realises: F-KEY-2, F-KEY-3, F-KEY-5, F-KEY-8, F-READ-*, F-SCOPE-2, F-SECRET-1 to 3, F-PAGE-*, F-LOG-*, F-FAKE-1
+
+**`read.get(key)`** (vault):
+1. A key that breaks the form: `bad-key`.
+2. Read `caller.who`, `caller.identity` and `caller.request-scope` for this call. A `mod:` caller
+   is recorded in `callers` with the scope it carries now (empty when none).
+3. A scope that does not cover the key: `not-in-scope`.
+4. The value: the typed value (a reference reads its variable through `env.get`), else
+   `env.get(<environment name>)`; none: `not-found`.
+5. A `mod:` caller adds one log entry (step 1 too, with `key` null). The value is returned only in
+   step 4's `ok`.
+
+**`read.keys()`**: none for no scope; else each typed key whose value resolves and each key of
+`env.names()`, covered by the scope, sorted, unique. Not logged.
+
+**`manage`**: every function first checks `caller.who` is `page`, else `not-page`, before any read
+or write. `set` checks the key and the value, then writes `typed`. `delete` of a key with no typed
+value is `not-typed`. `list` joins typed keys, environment keys and the whole-key patterns of the
+recorded callers' scopes; `source` is `typed` when the typed value resolves, `environment` when only
+a variable gives it, else `missing`; `callers` are the recorded identities whose scope covers the
+key, sorted. `log` returns the entries newest first.
+
+**The page** (`ui/`): a form (key, a password field for the value) calls `manage.set` and then
+clears the field; a table from `manage.list` (key, source, a note when a typed value hides an
+environment value, the reference's variable, callers, replace and delete); the read log from
+`manage.log`. It re-reads on `changed`. No call returns a value, so the page cannot show one.
+
+**Environment grant withdrawn**: a call to `watane:host/env` without the live grant fails the whole
+call with watane's `not_granted` (watane TECHNICAL 4). `get` of a typed non-reference key does not
+touch the environment and still answers; `keys`, `list` and an environment read fail with
+`not_granted`. The vault does not wrap that refusal.
+
+**The fake**: `get` and `keys` as above, with `script` in place of `typed` and no environment;
+no log, no callers. `script.put` checks the key and value form (a reference is `bad-value`: the fake
+has no environment).
+
+## 5. Tests
+
+Realises: F-FAKE-2
+
+| Level | Where | What it proves |
+|---|---|---|
+| unit (Wasm) | `logic/src/*.rs`, `fake/logic/src/*.rs` | key form, environment mapping, scope rule, value form, log pruning, the list join |
+| contract | `tests/read.json` = `fake/tests/read.json` (byte-identical), `tests/manage.json`, `fake/tests/script.json` | the read interface from a caller with no scope, on both mods; the managing functions; the fake's script |
+| live preview | `tests/live.py` | the J1 journey on the vault and on the fake: a scoped and an unscoped fixture consumer, an environment fixture, the page's list and log, an agent refused `manage` |
+
+A contract step runs as the page, and watane's harness has no caller-scope fake (watane dev 9), so
+a scoped read is proven in unit tests and in the live preview, not in the contract files.
+`./check.sh` is the gate: docs, spec-lint, the copies, `cargo fmt` and `clippy` of each crate,
+`watane-dev test` of each mod and fixture, then `tests/live.py`.
+
+## 6. Security
+
+Realises: F-READ-2, F-READ-4, F-READ-6, F-SCOPE-2, F-SECRET-*, F-KEY-8
+
+Assets: the participant's typed values and environment values under `WATANE_VAULT_`.
+
+| Boundary | Attacker | Holds by | Files |
+|---|---|---|---|
+| Scope check | a granted mod asking for a key outside its approved scope, or a page or agent asking for any key | each `get` and `keys` decides from `caller.request-scope` of that call (watane host 6.15), never from the recorded `callers`; bad-key before scope; not-in-scope whether the key exists or not | `logic/src/lib.rs`, `logic/src/rules.rs`, `fake/logic/src/lib.rs`, `fake/logic/src/rules.rs`, `wit/read.wit` |
+| Managing is the page's | a mod granted a call to `manage`, or an agent through the vault's tools | every `manage` function checks `caller.who` is `page` first | `logic/src/lib.rs`, `wit/manage.wit` |
+| No value shown | anyone reading the page, the log, an error or a list | no `manage` function returns a value; errors are enum cases; the log holds no value and no bad key text | `logic/src/lib.rs`, `logic/src/store.rs`, `wit/manage.wit`, `ui/` |
+| The fake holds no real value | a consumer's preview | the fake has no environment grant and no source but its own script | `fake/` |
+
+Not protected: typed values are plain in the vault's watane state, which another program of the
+same user can read (watane TECHNICAL 6; the vision, "Stored plain first"). A mod the participant
+granted a scope reads those keys and may pass them on: watane and the vault trust a granted caller
+(`watane F-VAULT-4`). The `callers` record is display only and a caller controls nothing in it but
+its own entry.
+
+## 7. Decisions
+
+Realises: – (the choices below, with their reasons)
+
+| Rule in force | Reason | Cost to undo |
+|---|---|---|
+| package `mods:vault@0.1.0`, interface `read` | watane allows only `mods` | high: every consumer's import and scope key |
+| key segments `[a-z0-9]+`, no `_` or `-` | the environment mapping stays one to one | medium: stored keys and scopes |
+| a bad-key read is logged without its key | a caller could pass a value as a key | low |
+| callers learned at their calls | watane gives a provider no list of its callers' scopes | low, once watane does |
+| state as three JSON documents | each call reads and writes whole documents; the sizes are small | low: a migration on read |
+| the fake shares `rules.rs` and `read.wit` byte for byte | consumers see the same errors on the fake as on the vault | low |
+
+## 8. Not designed yet
+
+- OS secure storage of typed values: later, a host capability (FUNCTIONAL, Later).
+
+## 9. Open
+
+- O-1 The interface namespace: FUNCTIONAL O-1.
