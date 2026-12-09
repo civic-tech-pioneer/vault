@@ -1,0 +1,30 @@
+#!/bin/sh
+# The vault's gate (factory/config.toml `gate`; TECHNICAL 5): docs and spec, the shared copies,
+# format and lints of each crate, `watane-dev test` of the vault, the fake and the fixtures, then
+# the live journey in a real preview.
+set -eu
+cd "$(dirname "$0")"
+.claude/factory/check-docs.sh
+.claude/factory/spec-lint.sh | tail -1
+# The fake shares these byte for byte (TECHNICAL 2).
+cmp logic/src/rules.rs fake/logic/src/rules.rs
+cmp wit/read.wit fake/wit/read.wit
+cmp tests/read.json fake/tests/read.json
+for crate in logic fake/logic tests/fixtures/consumer-scoped/logic tests/fixtures/consumer-none/logic; do
+  cargo fmt --manifest-path "$crate/Cargo.toml" --check
+  cargo clippy --quiet --manifest-path "$crate/Cargo.toml" --target wasm32-wasip2 --all-targets -- -D warnings
+done
+WATANE_HOME=$(mktemp -d); export WATANE_HOME  # never the real home
+trap 'rm -rf "$WATANE_HOME"' EXIT
+watane-dev doctor --json >/dev/null
+for dir in . fake tests/fixtures/consumer-scoped tests/fixtures/consumer-none; do
+  watane-dev test --json --dir "$dir" | python3 -c '
+import json, sys
+d = json.load(sys.stdin)
+r = d["result"] or {}
+print(sys.argv[1], "ok" if d["ok"] else "FAILED", "unit", (r.get("unit") or {}).get("passed"),
+      "contract", (r.get("contract") or {}).get("passed"), d["warnings"] or "")
+if not d["ok"]:
+    print(json.dumps(d["errors"], indent=1)); sys.exit(1)' "$dir"
+done
+python3 tests/live.py
