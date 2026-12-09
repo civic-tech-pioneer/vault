@@ -308,6 +308,14 @@ mod tests {
         assert_eq!(log[0].at, 1005);
     }
 
+    /// F-KEY-8: a typed value is kept as typed, in plain text, in the `typed` document.
+    #[test]
+    fn f_key_8_typed_stored_plain() {
+        let t = typed(&[("jev.key", "s3cret")]);
+        assert_eq!(encode(&t), br#"{"jev.key":"s3cret"}"#.to_vec());
+        assert_eq!(decode::<Typed>(Some(&encode(&t))), t);
+    }
+
     /// The log's JSON form holds the outcome in kebab case and no value field (TECHNICAL 3).
     #[test]
     fn log_json_form() {

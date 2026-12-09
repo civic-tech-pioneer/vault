@@ -6,6 +6,7 @@ Run from anywhere: `python3 tests/live.py`. Needs `watane-dev` and `watane` (0.1
 on PATH. Each provider gets its own preview, stopped at the end.
 """
 import json
+import re
 import os
 import shutil
 import subprocess
@@ -77,6 +78,22 @@ def no_secret(what, value):
         assert secret not in text, (what, value)
 
 
+def page_files(preview):
+    """F-PAGE-4, F-SECRET-1: the page has add, replace and delete, a password field it clears,
+    and calls only `manage`, none of which returns a value. Its look is for a person."""
+    origin = [p['url'] for p in preview['pages'] if '//vault.' in (p['url'] or '')][0]
+    port = preview['mcp']['url'].split(':')[2].split('/')[0]
+    fetch = lambda path: urllib.request.urlopen(urllib.request.Request(
+        'http://localhost:' + port + '/' + path, headers={'Host': 'vault.localhost:' + port})).read().decode()
+    html, js = fetch('index.html'), fetch('app.js')
+    assert 'id="value" name="value" type="password"' in html, origin
+    assert "valueInput.value = '';" in js
+    called = sorted(set(re.findall(r"manage\('([a-z]+)'", js)))
+    assert called == ['delete', 'list', 'log', 'set'], called
+    assert 'watane.call(' in js and js.count('watane.call(') == 1
+    assert "'Replace'" in js and "'Delete'" in js and 'Save</button>' in html
+
+
 def journey(provider, real):
     scoped = consumer('consumer-scoped', provider)
     unscoped = consumer('consumer-none', provider)
@@ -112,6 +129,8 @@ def journey(provider, real):
         assert get('consumer-none', 'jev.key') == 'err:not-in-scope'
         assert keys('consumer-none') == []
 
+        if real:
+            page_files(preview)
         if not real:
             # The fake keeps no log and has no manage (TECHNICAL 4).
             return
@@ -125,6 +144,8 @@ def journey(provider, real):
         listed = page(preview, 'vault', 'manage.list')
         no_secret('list', listed)
         rows = {row['key']: row for row in listed['ok']}
+        # F-FAKE-3: the preview's vault sees the fixture variables and nothing of the host's.
+        assert sorted(rows) == ['gh.token', 'jev.key'], sorted(rows)
         # F-PAGE-1, F-PAGE-2, F-PAGE-3: sources, the hidden environment value, callers per key.
         assert rows['jev.key']['source'] == 'typed' and rows['jev.key']['environment'], rows
         assert rows['jev.key']['callers'] == ['local/consumer-scoped'], rows
@@ -134,6 +155,7 @@ def journey(provider, real):
         no_secret('log', log)
         seen = [(e['caller'], e['key'], e['outcome']) for e in log['ok']]
         # F-LOG-1, F-PAGE-5: newest first; the read, the refusals, a bad key without its text.
+        # F-LOG-4: the four listings of keys above added no entry.
         assert seen == [
             ('local/consumer-none', 'jev.key', 'not-in-scope'),
             ('local/consumer-scoped', None, 'bad-key'),
@@ -160,6 +182,7 @@ def main():
     journey(ROOT, real=True)
     print('live (vault): typed and environment keys, scoped read, refusals, page list and log, '
           'replace, delete, reference: passed')
+    # F-FAKE-2: the same consumers and assertions of the read interface, on the fake.
     journey(os.path.join(ROOT, 'fake'), real=False)
     print('live (fake): scripted keys, scoped read and refusals: passed')
 
