@@ -10,7 +10,8 @@ Realises: – (watane's mod model and the vision's Never list)
 - A watane mod: a Rust logic part built to `wasm32-wasip2`, a page in `ui/`, a WIT world between
   them; `watane-dev` checks, builds and tests it. Each call runs in a fresh instance (host 6.5), so
   nothing survives a call except the mod's private state.
-- Crates: `wit-bindgen` and `serde_json`, as watane's template allows. No other dependency.
+- Crates: `wit-bindgen` and `serde_json`, as watane's template allows, and `serde` (derive) for
+  the vault's state documents, which watane's allowlist has. No other dependency.
 - Grants, from the world (watane TECHNICAL 3): private storage, `Env { prefix = "WATANE_VAULT_" }`,
   and `caller` (no grant). No `[http]`, no network, no `manage` of the host.
 - The host surface is watane `0.1.5-rc.3` or later (P22: `watane:host/env`,
@@ -71,8 +72,10 @@ interface manage {
 exists (`hides environment` is `typed` and `environment`). `reference`: the variable a reference
 names, a name and never a value.
 
-The fake's `fake/wit/script.wit`: `put(key, value) -> result<_, script-error>`,
-`remove(key) -> result<_, script-error>`, `keys() -> list<string>`, with `script-error` `bad-key`,
+The fake's `fake/wit/script.wit`: `put(key, value) -> result<string, script-error>`,
+`remove(key) -> result<string, script-error>` (each `ok` a short confirmation, such as
+`set jev.key`, never the value), `keys() -> result<list<string>, script-error>`, with
+`script-error` `bad-key`,
 `bad-value`, `not-allowed`; only a page or an agent may call it (`caller.who` is `page` or starts
 with `agent:`).
 
@@ -169,7 +172,8 @@ Not protected: typed values are plain in the vault's watane state, which another
 same user can read (watane TECHNICAL 6; the vision, "Stored plain first"). A mod the participant
 granted a scope reads those keys and may pass them on: watane and the vault trust a granted caller
 (`watane F-VAULT-4`). The `callers` record is display only and a caller controls nothing in it but
-its own entry.
+its own entry. The read log records reads; it does not prove their absence: a granted caller can
+flood it (F-LOG-3), and concurrent reads may drop an entry.
 
 ## 7. Decisions
 

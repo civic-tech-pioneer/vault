@@ -70,7 +70,7 @@ impl read::Guest for Mod {
             );
             save(CALLERS, &callers);
         }
-        let answer = store::resolve(&load(TYPED), &scope, &key, |name| env::get(name));
+        let answer = store::resolve(&load(TYPED), &scope, &key, env::get);
         if by_mod {
             let outcome = match &answer {
                 Ok(_) => Outcome::Read,

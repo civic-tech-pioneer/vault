@@ -53,14 +53,14 @@ describe what the vault allows or enables.
 
 ### 2.4 No value shown (serves the vision's Never: "a value shown back on the page, in a log or in an error"; "a network grant")
 
-- **F-SECRET-1** The page never shows a value once it is typed, and no function of the vault returns a value except a read by a caller whose scope covers the key.
+- **F-SECRET-1** The page never shows a value once it is typed, and no function of the vault returns a value except a read by a caller whose scope covers the key. For a reference, the page shows the variable's name, which is not a secret, never its value.
 - **F-SECRET-2** No error, read log entry or page of the vault holds a value.
 - **F-SECRET-3** If anything but the vault's own page calls a managing function (set, delete, list, log), the vault refuses it with not-page and changes nothing.
 - **F-SECRET-4** The vault asks for no network grant.
 
 ### 2.5 The page (serves the vision's Decisions: "The page")
 
-- **F-PAGE-1** The page lists every key with its source: typed, environment, or missing. A key is missing when it is a reference to an absent variable, or when a known caller's scope names it as a whole key and it has no value.
+- **F-PAGE-1** The page lists every key with its source: typed, environment, or missing; for a reference it shows the variable's name, never its value. A key is missing when it is a reference to an absent variable, or when a known caller's scope names it as a whole key and it has no value.
 - **F-PAGE-2** When a typed value hides an environment value, the page says so beside the key.
 - **F-PAGE-3** The page lists, for each key, the known callers whose scope covers it. A known caller is one that called the read interface; the vault keeps the scope it saw at that caller's latest call, for this list only (F-SCOPE-2). A granted caller that has not called yet is not listed.
 - **F-PAGE-4** The page offers add, replace and delete for typed values. A key with only an environment value offers add, which hides it.
@@ -75,7 +75,7 @@ describe what the vault allows or enables.
 
 ### 2.7 For makers (serves the vision's Owns: "its contract tests, and a scripted fake")
 
-- **F-FAKE-1** The vault project provides a scripted fake of the read interface. A maker, through the fake's page or an agent, sets fixture values for keys; the fake answers reads from them with the vault's scope rule and errors, and never from a participant's value or the host's environment.
+- **F-FAKE-1** The vault project provides a scripted fake of the read interface. A maker, through an agent, sets fixture values for keys; the fake answers reads from them with the vault's scope rule and errors, and never from a participant's value or the host's environment.
 - **F-FAKE-2** The vault's contract tests of the read interface pass against the vault and against the scripted fake.
 - **F-FAKE-3** A preview of the vault reads only the fixture variables the maker gives it (`watane F-VAULT-5`), never the host's environment.
 
