@@ -1,0 +1,7 @@
+{
+  "fakes": {"mods:vault/read": {"get": {"err": "not-in-scope"}, "keys": []}},
+  "steps": [
+    {"call": "probe.get", "args": {"key": "jev.key"}, "returns": "err:not-in-scope"},
+    {"call": "probe.keys", "returns": []}
+  ]
+}

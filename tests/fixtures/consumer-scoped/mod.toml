@@ -1,0 +1,5 @@
+name = "Consumer (scope jev.key)"
+summary = "A fixture that reads jev.key from the vault, under the scope jev.key."
+
+[request_scopes]
+"mods:vault/read" = "jev.key"

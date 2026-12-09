@@ -1,0 +1,2 @@
+name = "Consumer (no scope)"
+summary = "A fixture that asks the vault for keys without stating a scope."
