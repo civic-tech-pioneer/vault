@@ -5,8 +5,13 @@
 set -eu
 cd "$(dirname "$0")"
 .claude/factory/check-docs.sh
-lint=$(.claude/factory/spec-lint.sh)  # its exit code stops the gate under set -e
+# A failing spec-lint shows its findings before the gate stops (vault#5 P2.2; tests/gate.test.sh).
+if ! lint=$(.claude/factory/spec-lint.sh 2>&1); then
+  printf '%s\n' "$lint"
+  exit 1
+fi
 printf '%s\n' "$lint" | tail -1
+sh tests/gate.test.sh
 # The fake shares these byte for byte (TECHNICAL 2).
 cmp logic/src/rules.rs fake/logic/src/rules.rs
 cmp wit/read.wit fake/wit/read.wit

@@ -54,15 +54,17 @@ impl read::Guest for Mod {
     fn get(key: String) -> Result<String, read::Error> {
         let who = caller::who();
         let by_mod = who.starts_with("mod:");
+        // Read once: the callers record and the log name the same caller (vault#5 P2.6).
+        let identity = by_mod.then(caller::identity);
         // The scope of this call decides; the recorded one is for the page only (F-SCOPE-2).
         let scope_text = caller::request_scope();
         let scope = Scope::parse(scope_text.as_deref());
         let at = now_ms();
         // A bad key ends the read at step 1, before the caller is recorded (TECHNICAL 4).
-        if by_mod && rules::valid_key(&key) {
+        if let Some(identity) = identity.as_ref().filter(|_| rules::valid_key(&key)) {
             let mut callers: Callers = load(CALLERS);
             callers.insert(
-                caller::identity(),
+                identity.clone(),
                 Seen {
                     scope: scope_text.unwrap_or_default(),
                     at,
@@ -71,16 +73,13 @@ impl read::Guest for Mod {
             save(CALLERS, &callers);
         }
         let answer = store::resolve(&load(TYPED), &scope, &key, env::get);
-        if by_mod {
+        if let Some(identity) = &identity {
             let outcome = match &answer {
                 Ok(_) => Outcome::Read,
                 Err(outcome) => *outcome,
             };
             let mut log: Vec<Entry> = load(LOG);
-            store::append(
-                &mut log,
-                store::entry(at, &caller::identity(), &key, outcome),
-            );
+            store::append(&mut log, store::entry(at, identity, &key, outcome));
             save(LOG, &log);
         }
         answer.map_err(read_error)
