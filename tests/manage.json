@@ -1,0 +1,34 @@
+{
+  "fakes": {
+    "watane:host/env": {"names": ["WATANE_VAULT_GH_TOKEN", "WATANE_VAULT_lower"], "get": "env-value"}
+  },
+  "steps": [
+    {"call": "manage.list", "returns": {"ok": [
+      {"key": "gh.token", "source": "environment", "typed": false, "environment": true, "reference": null, "callers": []}
+    ]}},
+    {"call": "manage.set", "args": {"key": "jev.key", "value": "typed-secret"}, "returns": {"ok": null}},
+    {"call": "manage.set", "args": {"key": "jev.key", "value": "replaced-secret"}, "returns": {"ok": null}},
+    {"call": "manage.set", "args": {"key": "gh.token", "value": "hides-env"}, "returns": {"ok": null}},
+    {"call": "manage.set", "args": {"key": "ref.key", "value": "${WATANE_VAULT_GH_TOKEN}"}, "returns": {"ok": null}},
+    {"call": "manage.set", "args": {"key": "Bad.Key", "value": "x"}, "returns": {"err": "bad-key"}},
+    {"call": "manage.set", "args": {"key": "a.b", "value": ""}, "returns": {"err": "bad-value"}},
+    {"call": "manage.set", "args": {"key": "a.b", "value": "${HOME}"}, "returns": {"err": "bad-value"}},
+    {"call": "manage.list", "returns": {"ok": [
+      {"key": "gh.token", "source": "typed", "typed": true, "environment": true, "reference": null, "callers": []},
+      {"key": "jev.key", "source": "typed", "typed": true, "environment": false, "reference": null, "callers": []},
+      {"key": "ref.key", "source": "typed", "typed": true, "environment": false, "reference": "WATANE_VAULT_GH_TOKEN", "callers": []}
+    ]}},
+    {"call": "read.get", "args": {"key": "jev.key"}, "returns": {"err": "not-in-scope"}},
+    {"call": "read.keys", "returns": []},
+    {"call": "manage.delete", "args": {"key": "absent.key"}, "returns": {"err": "not-typed"}},
+    {"call": "manage.delete", "args": {"key": "Bad"}, "returns": {"err": "bad-key"}},
+    {"call": "manage.delete", "args": {"key": "gh.token"}, "returns": {"ok": null}},
+    {"call": "manage.delete", "args": {"key": "jev.key"}, "returns": {"ok": null}},
+    {"call": "manage.delete", "args": {"key": "jev.key"}, "returns": {"err": "not-typed"}},
+    {"call": "manage.list", "returns": {"ok": [
+      {"key": "gh.token", "source": "environment", "typed": false, "environment": true, "reference": null, "callers": []},
+      {"key": "ref.key", "source": "typed", "typed": true, "environment": false, "reference": "WATANE_VAULT_GH_TOKEN", "callers": []}
+    ]}},
+    {"call": "manage.log", "returns": {"ok": []}}
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "steps": [
+    {"call": "read.get", "args": {"key": ""}, "returns": {"err": "bad-key"}},
+    {"call": "read.get", "args": {"key": "Jev.Key"}, "returns": {"err": "bad-key"}},
+    {"call": "read.get", "args": {"key": "jev..key"}, "returns": {"err": "bad-key"}},
+    {"call": "read.get", "args": {"key": "jev.*"}, "returns": {"err": "bad-key"}},
+    {"call": "read.get", "args": {"key": "jev.key"}, "returns": {"err": "not-in-scope"}},
+    {"call": "read.get", "args": {"key": "absent.key"}, "returns": {"err": "not-in-scope"}},
+    {"call": "read.keys", "returns": []}
+  ]
+}

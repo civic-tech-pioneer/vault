@@ -33,7 +33,7 @@ describe what the vault allows or enables.
 - **F-KEY-3** When the participant deletes a typed value, the vault forgets it; an environment value of that key applies again.
 - **F-KEY-4** Each host environment variable `WATANE_VAULT_<REST>` that the vault is granted gives the key made of `<REST>` in lower case with each `_` read as `.` (`WATANE_VAULT_GH_TOKEN` gives `gh.token`). The vault reads it at each use, so a changed environment applies at the next read. A variable whose `<REST>` gives no valid key is ignored.
 - **F-KEY-5** When a key has both a typed value and an environment value, the typed value wins.
-- **F-KEY-6** When a reference is read, the vault gives the value of the variable it names at that time, or not-found when the variable is absent. If a typed value has the form `${...}` and names anything but a `WATANE_VAULT_` variable that gives a valid key, the vault refuses it.
+- **F-KEY-6** When a reference is read, the vault gives the value of the variable it names at that time, or not-found when the variable is absent. If a typed value starts with `${` and is not a reference to a `WATANE_VAULT_` variable that gives a valid key, the vault refuses it.
 - **F-KEY-7** If a typed value is empty or longer than 16384 bytes, the vault refuses it.
 - **F-KEY-8** Typed values are kept in plain text in the vault's own state; the vault does not encrypt them (the vision, "Stored plain first").
 

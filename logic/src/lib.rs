@@ -1,0 +1,194 @@
+//! The vault: typed values in its own state, values from `WATANE_VAULT_*`, the scope check of
+//! `read`, the page-only `manage`, the known callers and the read log (TECHNICAL 2, 4, 6).
+wit_bindgen::generate!({ path: "../wit", world: "vault", generate_all });
+
+mod rules;
+mod store;
+
+use exports::mods::vault::{manage, read};
+use rules::Scope;
+use store::{Callers, Entry, Lookup, Outcome, Seen, Source, Typed};
+use watane::host::{caller, env, state};
+
+struct Mod;
+
+const TYPED: &str = "typed";
+const CALLERS: &str = "callers";
+const LOG: &str = "log";
+
+fn load<T: for<'de> serde::Deserialize<'de> + Default>(name: &str) -> T {
+    store::decode(state::get(name).as_deref())
+}
+
+fn save<T: serde::Serialize>(name: &str, value: &T) {
+    state::put(name, &store::encode(value));
+}
+
+fn now_ms() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis() as u64)
+        .unwrap_or(0)
+}
+
+/// The managing functions answer only the vault's own page (F-SECRET-3).
+fn page_only() -> Result<(), manage::ManageError> {
+    is_page(&caller::who())
+        .then_some(())
+        .ok_or(manage::ManageError::NotPage)
+}
+
+fn is_page(who: &str) -> bool {
+    who == "page"
+}
+
+fn read_error(outcome: Outcome) -> read::Error {
+    match outcome {
+        Outcome::NotFound => read::Error::NotFound,
+        Outcome::BadKey => read::Error::BadKey,
+        Outcome::NotInScope | Outcome::Read => read::Error::NotInScope,
+    }
+}
+
+impl read::Guest for Mod {
+    fn get(key: String) -> Result<String, read::Error> {
+        let who = caller::who();
+        let by_mod = who.starts_with("mod:");
+        // The scope of this call decides; the recorded one is for the page only (F-SCOPE-2).
+        let scope_text = caller::request_scope();
+        let scope = Scope::parse(scope_text.as_deref());
+        let typed: Typed = load(TYPED);
+        let answer = match store::lookup(&typed, &scope, &key) {
+            Err(outcome) => Err(outcome),
+            Ok(Lookup::Value(value)) => Ok(value),
+            Ok(Lookup::Env(name)) => env::get(&name).ok_or(Outcome::NotFound),
+        };
+        if by_mod {
+            let at = now_ms();
+            let identity = caller::identity();
+            let mut callers: Callers = load(CALLERS);
+            callers.insert(
+                identity.clone(),
+                Seen {
+                    scope: scope_text.unwrap_or_default(),
+                    at,
+                },
+            );
+            save(CALLERS, &callers);
+            let outcome = match &answer {
+                Ok(_) => Outcome::Read,
+                Err(outcome) => *outcome,
+            };
+            let mut log: Vec<Entry> = load(LOG);
+            store::append(&mut log, store::entry(at, &identity, &key, outcome));
+            save(LOG, &log);
+        }
+        answer.map_err(read_error)
+    }
+
+    fn keys() -> Vec<String> {
+        let scope_text = caller::request_scope();
+        let scope = Scope::parse(scope_text.as_deref());
+        if scope == Scope::default() {
+            return Vec::new();
+        }
+        store::keys(&load(TYPED), &env::names(), &scope)
+    }
+}
+
+impl manage::Guest for Mod {
+    fn set(key: String, value: String) -> Result<(), manage::ManageError> {
+        page_only()?;
+        if !rules::valid_key(&key) {
+            return Err(manage::ManageError::BadKey);
+        }
+        rules::check_value(&value).map_err(|_| manage::ManageError::BadValue)?;
+        let mut typed: Typed = load(TYPED);
+        typed.insert(key, value);
+        save(TYPED, &typed);
+        Ok(())
+    }
+
+    fn delete(key: String) -> Result<(), manage::ManageError> {
+        page_only()?;
+        if !rules::valid_key(&key) {
+            return Err(manage::ManageError::BadKey);
+        }
+        let mut typed: Typed = load(TYPED);
+        if typed.remove(&key).is_none() {
+            return Err(manage::ManageError::NotTyped);
+        }
+        save(TYPED, &typed);
+        Ok(())
+    }
+
+    fn list() -> Result<Vec<manage::KeyInfo>, manage::ManageError> {
+        page_only()?;
+        let rows = store::list(&load(TYPED), &env::names(), &load(CALLERS));
+        Ok(rows
+            .into_iter()
+            .map(|row| manage::KeyInfo {
+                key: row.key,
+                source: match row.source {
+                    Source::Typed => manage::Source::Typed,
+                    Source::Environment => manage::Source::Environment,
+                    Source::Missing => manage::Source::Missing,
+                },
+                typed: row.typed,
+                environment: row.environment,
+                reference: row.reference,
+                callers: row.callers,
+            })
+            .collect())
+    }
+
+    fn log() -> Result<Vec<manage::ReadEntry>, manage::ManageError> {
+        page_only()?;
+        let log: Vec<Entry> = load(LOG);
+        Ok(log
+            .into_iter()
+            .rev()
+            .map(|e| manage::ReadEntry {
+                at_ms: e.at,
+                caller: e.caller,
+                key: e.key,
+                outcome: match e.outcome {
+                    Outcome::Read => manage::Outcome::Read,
+                    Outcome::NotFound => manage::Outcome::NotFound,
+                    Outcome::NotInScope => manage::Outcome::NotInScope,
+                    Outcome::BadKey => manage::Outcome::BadKey,
+                },
+            })
+            .collect())
+    }
+}
+
+export!(Mod);
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// F-SECRET-3: only the vault's own page manages keys; a mod, an agent or the host is refused.
+    #[test]
+    fn f_secret_3_page_only() {
+        assert!(is_page("page"));
+        for other in ["mod:consumer", "agent:claude", "host", "", "Page", "page "] {
+            assert!(!is_page(other), "{other}");
+        }
+    }
+
+    /// F-READ-2: an outcome that is not an error never maps to a value.
+    #[test]
+    fn f_read_2_errors_map_to_cases() {
+        assert!(matches!(read_error(Outcome::BadKey), read::Error::BadKey));
+        assert!(matches!(
+            read_error(Outcome::NotFound),
+            read::Error::NotFound
+        ));
+        assert!(matches!(
+            read_error(Outcome::NotInScope),
+            read::Error::NotInScope
+        ));
+    }
+}

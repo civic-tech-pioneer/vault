@@ -1,0 +1,6 @@
+name = "Vault"
+summary = "Keeps your keys: typed on its page or from WATANE_VAULT_ variables, read only by the mods you granted, for the keys their scope names."
+repository = "https://github.com/civic-tech-pioneer/vault"
+
+[env]
+prefix = "WATANE_VAULT_"
