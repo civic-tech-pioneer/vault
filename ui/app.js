@@ -19,6 +19,8 @@ const GENERIC = 'That did not work. Try again; if it goes on, restart watane.';
 const SOURCE = { typed: 'typed', environment: 'environment', missing: 'missing' };
 const OUTCOME = { read: 'read', 'not-found': 'not found', 'not-in-scope': 'refused: not in scope', 'bad-key': 'refused: bad key' };
 
+// A label from one of the maps above, or the host's own word (R1.2): never an inherited property.
+const label = (map, name) => (Object.prototype.hasOwnProperty.call(map, name) ? map[name] : name);
 const say = (text) => { alertBox.textContent = text || ''; };
 
 // A manage call: resolves with the ok value, or shows the refusal and rejects.
@@ -49,7 +51,7 @@ function badge(text, kind) {
 
 function sourceCell(row, info) {
   const td = cell(row, '');
-  td.appendChild(badge(SOURCE[info.source] || info.source, info.source === 'missing' ? 'warn' : ''));
+  td.appendChild(badge(label(SOURCE, info.source), info.source === 'missing' ? 'warn' : ''));
   if (info.reference) {
     const p = document.createElement('div');
     p.className = 'hint';
@@ -115,7 +117,7 @@ function showLog(entries) {
     cell(row, new Date(Number(entry['at-ms'])).toLocaleString(), 'num');
     cell(row, entry.caller);
     cell(row, entry.key === null ? '(bad key)' : entry.key, 'key');
-    cell(row, OUTCOME[entry.outcome] || entry.outcome);
+    cell(row, label(OUTCOME, entry.outcome));
     logBody.appendChild(row);
   }
 }
