@@ -244,8 +244,8 @@ function valueFieldNotSaved() {
 
 (async () => {
   for (const test of [refusedKeyKeepsValue, refusedValueKeepsValue, draws, unknownErrShowsGenericText,
-    inheritedNameShowsGenericText, inheritedLabelDrawsItself, rejectedCallShowsGenericText, failedReadShowsGenericText, emptyRepliesShowNotes, replaceClearsValue,
-    valueFieldNotSaved]) {
+    inheritedNameShowsGenericText, inheritedLabelDrawsItself, rejectedCallShowsGenericText,
+    failedReadShowsGenericText, emptyRepliesShowNotes, replaceClearsValue, valueFieldNotSaved]) {
     await test();
   }
   console.log('page: refused save keeps the value, ok clears it, list and log drawn, only known error texts: passed');
