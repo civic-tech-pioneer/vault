@@ -6,14 +6,9 @@ Kept by the deputy (`/deputy`). The factory's process: `.claude/factory/README.m
 
 ## Sketched
 
-### S458 vault: upkeep: the S440 polish (#12)
-Sketched 2026-12-11 by Deputy Paper. Upkeep lane, exempt from the size rule. Builder Claude, reviewer Claude. The PR says `Fixes #12`.
-1. The `bad-value` text is pinned in `tests/page.test.js` (P1.1), and the `hasOwnProperty` guard in `ui/app.js` is pinned by a `manage.set` answering `err: "constructor"` (P1.2); P1.3 as the builder judges.
-2. R1.1 to R1.3 of #12 are recorded in `spec/TECHNICAL.md` 6 "Not protected", each with the issue.
-- Touches: `tests/`, `ui/app.js` (only if a pin needs it), `spec/TECHNICAL.md` 6.
-- Constraints: no interface change (`wit/` untouched).
-
 ## Done
+
+- S458 (upkeep, S440 polish): done 2026-12-11 (vault#14, 1246c9ce). Fixes #12: the bad-value text and the own-property lookups are pinned, R1.1 to R1.3 recorded in TECHNICAL 6. Builder and reviewer Claude; r1 1/2, r2 0/2 approve; adversary HELD, user-sim ACCEPTED. Accepted: the ok-shape risk (R1 class), with P2.1 in vault#15. About 25 min in flight.
 
 - S440 (upkeep, guard): done 2026-12-09 (vault#11). The page shows only known error texts (F-SECRET-1), Fixes #9. Builder and reviewer Claude; r1 0/3 approve. Accepted R1.1 to R1.3 (each needs a host that breaks its contract); polish in vault#12.
 
