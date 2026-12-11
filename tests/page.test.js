@@ -106,6 +106,8 @@ async function refusedValueKeepsValue() {
   page.ids.add.fire('submit');
   await settle();
   // F-SECRET-1: any refusal keeps the value for the person to correct; its text names no value.
+  // vault#12 P1.1: the bad-value case shows its own text.
+  assert.match(page.ids.error.textContent, /^A value is 1 to 16384 bytes/);
   assert.strictEqual(page.ids.value.value, '${' + SECRET);
   assert.ok(!page.text().includes(SECRET), page.text());
 }
@@ -152,6 +154,23 @@ async function unknownErrShowsGenericText() {
   assert.strictEqual(page.ids.value.value, SECRET);
   assert.ok(!page.text().includes(SECRET), page.text());
   assert.ok(!page.logged.join('\n').includes(SECRET), page.logged);
+}
+
+// F-SECRET-1 (vault#12 P1.2): an err naming a property every object has is not a known case; the
+// page's hasOwnProperty guard shows the generic text, not what the lookup would find.
+async function inheritedNameShowsGenericText() {
+  for (const err of ['constructor', 'toString', '__proto__']) {
+    const page = load({ 'manage.list': { ok: [] }, 'manage.log': { ok: [] }, 'manage.set': { err } });
+    await settle();
+    page.ids.key.value = 'jev.key';
+    page.ids.value.value = SECRET;
+    page.ids.add.fire('submit');
+    await settle();
+    assert.strictEqual(page.ids.error.textContent, GENERIC, err);
+    assert.strictEqual(page.ids.value.value, SECRET, err);
+    assert.ok(!page.text().includes(SECRET), page.text());
+    assert.ok(!page.logged.join('\n').includes(SECRET), page.logged);
+  }
 }
 
 async function rejectedCallShowsGenericText() {
@@ -213,7 +232,7 @@ function valueFieldNotSaved() {
 
 (async () => {
   for (const test of [refusedKeyKeepsValue, refusedValueKeepsValue, draws, unknownErrShowsGenericText,
-    rejectedCallShowsGenericText, failedReadShowsGenericText, emptyRepliesShowNotes, replaceClearsValue,
+    inheritedNameShowsGenericText, rejectedCallShowsGenericText, failedReadShowsGenericText, emptyRepliesShowNotes, replaceClearsValue,
     valueFieldNotSaved]) {
     await test();
   }
