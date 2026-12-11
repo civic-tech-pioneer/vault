@@ -173,6 +173,18 @@ async function inheritedNameShowsGenericText() {
   }
 }
 
+// vault#14 P1.1: a source or outcome that is an inherited name is drawn as itself (R1.2), never as
+// the page's own internals.
+async function inheritedLabelDrawsItself() {
+  const page = load({
+    'manage.list': { ok: [{ ...LIST[0], source: 'constructor' }] },
+    'manage.log': { ok: [{ ...LOG[0], outcome: '__proto__' }] },
+  });
+  await settle();
+  assert.strictEqual(page.bodies['#keys tbody'].children[0].children[1].textContent, 'constructor');
+  assert.strictEqual(page.bodies['#log tbody'].children[0].children[3].textContent, '__proto__');
+}
+
 async function rejectedCallShowsGenericText() {
   const page = load({
     'manage.list': { ok: [] }, 'manage.log': { ok: [] },
@@ -232,7 +244,7 @@ function valueFieldNotSaved() {
 
 (async () => {
   for (const test of [refusedKeyKeepsValue, refusedValueKeepsValue, draws, unknownErrShowsGenericText,
-    inheritedNameShowsGenericText, rejectedCallShowsGenericText, failedReadShowsGenericText, emptyRepliesShowNotes, replaceClearsValue,
+    inheritedNameShowsGenericText, inheritedLabelDrawsItself, rejectedCallShowsGenericText, failedReadShowsGenericText, emptyRepliesShowNotes, replaceClearsValue,
     valueFieldNotSaved]) {
     await test();
   }
