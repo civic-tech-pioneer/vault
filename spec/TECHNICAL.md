@@ -186,6 +186,12 @@ granted a scope reads those keys and may pass them on: watane and the vault trus
 its own entry. The read log records reads; it does not prove their absence: a granted caller can
 flood it (F-LOG-3), and concurrent reads may drop an entry.
 
+The page trusts `watane.call` to keep its contract: a promise of `{ok}` or `{err}` with an enum case,
+and known sources and outcomes. A host that breaks it is not guarded against (vault#12): a call that
+throws synchronously goes uncaught, and the browser may log its message (R1.1); a source or outcome
+the page does not know is shown in the host's words (R1.2); a reply with neither `ok` nor `err`
+counts as success (R1.3).
+
 ## 7. Decisions
 
 Realises: – (the choices below, with their reasons)
