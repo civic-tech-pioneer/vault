@@ -69,7 +69,7 @@ fn recorded_read(
 ) -> Result<Result<String, Outcome>, watane::host::refusal::Code> {
     let answer = store::resolve_checked(typed, scope, key, env_get)?;
     if let Some(identity) = record.identity {
-        if rules::valid_key(key) {
+        if !matches!(answer, Err(Outcome::BadKey)) {
             record.callers.insert(
                 identity.to_owned(),
                 Seen {
@@ -238,6 +238,33 @@ mod tests {
         ));
         assert!(callers.is_empty());
         assert!(log.is_empty());
+    }
+
+    /// F-SCOPE-2, F-LOG-1: a bad key logs without recording a caller; a valid read does both.
+    #[test]
+    fn ac2_bad_key_logs_without_caller() {
+        let mut callers = Callers::new();
+        let mut log = Vec::new();
+        for key in ["Bad Key", "jev.key"] {
+            let result = recorded_read(
+                &Typed::new(),
+                &Scope::parse(Some("jev.key")),
+                key,
+                ReadRecord {
+                    identity: Some("local/consumer"),
+                    scope_text: Some("jev.key"),
+                    at: 7,
+                    callers: &mut callers,
+                    log: &mut log,
+                },
+                |_| Ok::<_, watane::host::refusal::Code>(None),
+            );
+            assert!(result.is_ok());
+        }
+        assert_eq!(log[0].outcome, Outcome::BadKey);
+        assert_eq!(log[0].key, None);
+        assert_eq!(log[1].outcome, Outcome::NotFound);
+        assert_eq!(callers["local/consumer"].scope, "jev.key");
     }
 
     /// F-SECRET-3: only the vault's own page manages keys; a mod, an agent or the host is refused.

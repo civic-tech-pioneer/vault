@@ -82,21 +82,8 @@ pub fn lookup(typed: &Typed, scope: &Scope, key: &str) -> Result<Lookup, Outcome
 }
 
 /// The whole read decision (F-READ-1 to 4, F-KEY-5, F-KEY-6): `lookup`, then the value, the
-/// environment read through `env_get`; no value is `not-found`.
-#[cfg(test)]
-pub fn resolve(
-    typed: &Typed,
-    scope: &Scope,
-    key: &str,
-    env_get: impl Fn(&str) -> Option<String>,
-) -> Result<String, Outcome> {
-    match lookup(typed, scope, key)? {
-        Lookup::Value(value) => Ok(value),
-        Lookup::Env(name) => env_get(&name).ok_or(Outcome::NotFound),
-    }
-}
-
-/// A host environment refusal ends the read before the caller or log can be changed.
+/// environment read through `env_get`; no value is `not-found`. A host environment refusal
+/// ends the read before the caller or log can be changed.
 pub fn resolve_checked<E>(
     typed: &Typed,
     scope: &Scope,
@@ -296,20 +283,43 @@ mod tests {
             ("ref.ok", "${WATANE_VAULT_PRESENT}"),
             ("ref.gone", "${WATANE_VAULT_ABSENT}"),
         ]);
-        let env = |name: &str| match name {
-            "WATANE_VAULT_PRESENT" => Some("present-value".to_string()),
-            "WATANE_VAULT_ENV_KEY" => Some("env-value".to_string()),
-            "WATANE_VAULT_REF_GONE" => Some("hidden-value".to_string()),
-            _ => None,
+        let env = |name: &str| {
+            Ok::<_, ()>(match name {
+                "WATANE_VAULT_PRESENT" => Some("present-value".to_string()),
+                "WATANE_VAULT_ENV_KEY" => Some("env-value".to_string()),
+                "WATANE_VAULT_REF_GONE" => Some("hidden-value".to_string()),
+                _ => None,
+            })
         };
-        assert_eq!(resolve(&t, &all, "jev.key", env), Ok("typed".into()));
-        assert_eq!(resolve(&t, &all, "ref.ok", env), Ok("present-value".into()));
-        assert_eq!(resolve(&t, &all, "env.key", env), Ok("env-value".into()));
-        assert_eq!(resolve(&t, &all, "absent.key", env), Err(Outcome::NotFound));
-        assert_eq!(resolve(&t, &all, "ref.gone", env), Err(Outcome::NotFound));
+        assert_eq!(
+            resolve_checked(&t, &all, "jev.key", env),
+            Ok(Ok("typed".into()))
+        );
+        assert_eq!(
+            resolve_checked(&t, &all, "ref.ok", env),
+            Ok(Ok("present-value".into()))
+        );
+        assert_eq!(
+            resolve_checked(&t, &all, "env.key", env),
+            Ok(Ok("env-value".into()))
+        );
+        assert_eq!(
+            resolve_checked(&t, &all, "absent.key", env),
+            Ok(Err(Outcome::NotFound))
+        );
+        assert_eq!(
+            resolve_checked(&t, &all, "ref.gone", env),
+            Ok(Err(Outcome::NotFound))
+        );
         let jev = Scope::parse(Some("jev.key"));
-        assert_eq!(resolve(&t, &jev, "env.key", env), Err(Outcome::NotInScope));
-        assert_eq!(resolve(&t, &jev, "Bad Key", env), Err(Outcome::BadKey));
+        assert_eq!(
+            resolve_checked(&t, &jev, "env.key", env),
+            Ok(Err(Outcome::NotInScope))
+        );
+        assert_eq!(
+            resolve_checked(&t, &jev, "Bad Key", env),
+            Ok(Err(Outcome::BadKey))
+        );
     }
 
     /// F-READ-5: keys lists existing covered keys, sorted; an unresolved reference does not exist.
