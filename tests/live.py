@@ -2,7 +2,7 @@
 and on the scripted fake (`fake/`): a consumer with the scope `jev.key` and one with no scope,
 an environment fixture, the page's list and log, and an agent refused `manage`.
 
-Run from anywhere: `python3 tests/live.py`. Needs `watane-dev` and `watane` (0.1.5-rc.3 or later)
+Run from anywhere: `python3 tests/live.py`. Needs `watane-dev` and `watane` (0.1.5-rc.5 or later)
 on PATH. Each provider gets its own preview, stopped at the end.
 """
 import json

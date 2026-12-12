@@ -67,10 +67,10 @@ jobs:
       - name: watane-dev from watane's Linux release (a mod's gate needs it)
         if: needs.scope.outputs.code != 'false' && hashFiles('wit/world.wit') != ''
         env:
-          WATANE_VERSION: 0.1.5-rc.3
+          WATANE_VERSION: 0.1.5-rc.5
           # The archive's digest, pinned here: release assets can be replaced, a commit here cannot (S281 F1.1).
           # A new version: take its line from that release's SHA256SUMS, after checking the archive yourself.
-          WATANE_SHA256: 1edb244fe6e525898182ccf2fffb55cad63332558484fc2e8f83a82a81a44216
+          WATANE_SHA256: b1dbbe0adcd46dfad991ea71f5640f6ab5eab0f100ac416b0ff3dd3d8578a389
         run: |
           set -euo pipefail
           cd "$RUNNER_TEMP"
@@ -82,6 +82,7 @@ jobs:
           echo "$RUNNER_TEMP/$a/bin" >> "$GITHUB_PATH"
           rustup target add wasm32-wasip2
           rustup target add wasm32-wasip2 --toolchain stable  # doctor checks stable (ranking S249)
+          rustup target add wasm32-wasip3 --toolchain stable
           # check.sh runs `cargo +nightly fmt`; a fresh nightly may come without rustfmt (ranking S249).
           rustup component add rustfmt --toolchain nightly
       - name: gate

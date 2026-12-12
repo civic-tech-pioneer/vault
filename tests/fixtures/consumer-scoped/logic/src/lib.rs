@@ -8,8 +8,8 @@ use mods::vault::read;
 struct Mod;
 
 impl Guest for Mod {
-    fn get(key: String) -> String {
-        match read::get(&key) {
+    async fn get(key: String) -> String {
+        match read::get(key).await {
             Ok(value) => format!("ok:{value}"),
             Err(read::Error::NotFound) => "err:not-found".into(),
             Err(read::Error::NotInScope) => "err:not-in-scope".into(),
@@ -17,8 +17,8 @@ impl Guest for Mod {
         }
     }
 
-    fn keys() -> Vec<String> {
-        read::keys()
+    async fn keys() -> Vec<String> {
+        read::keys().await
     }
 }
 
