@@ -50,6 +50,43 @@ fn read_error(outcome: Outcome) -> read::Error {
     }
 }
 
+/// Resolve before changing either display document. A refused environment read traps without
+/// preparing a half record (TECHNICAL 4, 6).
+struct ReadRecord<'a> {
+    identity: Option<&'a str>,
+    scope_text: Option<&'a str>,
+    at: u64,
+    callers: &'a mut Callers,
+    log: &'a mut Vec<Entry>,
+}
+
+fn recorded_read(
+    typed: &Typed,
+    scope: &Scope,
+    key: &str,
+    record: ReadRecord<'_>,
+    env_get: impl Fn(&str) -> Result<Option<String>, watane::host::refusal::Code>,
+) -> Result<Result<String, Outcome>, watane::host::refusal::Code> {
+    let answer = store::resolve_checked(typed, scope, key, env_get)?;
+    if let Some(identity) = record.identity {
+        if rules::valid_key(key) {
+            record.callers.insert(
+                identity.to_owned(),
+                Seen {
+                    scope: record.scope_text.unwrap_or_default().to_owned(),
+                    at: record.at,
+                },
+            );
+        }
+        let outcome = match &answer {
+            Ok(_) => Outcome::Read,
+            Err(outcome) => *outcome,
+        };
+        store::append(record.log, store::entry(record.at, identity, key, outcome));
+    }
+    Ok(answer)
+}
+
 impl read::Guest for Mod {
     async fn get(key: String) -> Result<String, read::Error> {
         let who = caller::who().expect("caller who");
@@ -60,29 +97,28 @@ impl read::Guest for Mod {
         let scope_text = caller::request_scope().expect("caller request scope");
         let scope = Scope::parse(scope_text.as_deref());
         let at = now_ms();
-        // A bad key ends the read at step 1, before the caller is recorded (TECHNICAL 4).
-        if let Some(identity) = identity.as_ref().filter(|_| rules::valid_key(&key)) {
-            let mut callers: Callers = load(CALLERS);
-            callers.insert(
-                identity.clone(),
-                Seen {
-                    scope: scope_text.unwrap_or_default(),
-                    at,
-                },
-            );
-            save(CALLERS, &callers);
-        }
-        let answer = store::resolve(&load(TYPED), &scope, &key, |name| {
-            env::get(name).expect("environment get")
-        });
-        if let Some(identity) = &identity {
-            let outcome = match &answer {
-                Ok(_) => Outcome::Read,
-                Err(outcome) => *outcome,
-            };
-            let mut log: Vec<Entry> = load(LOG);
-            store::append(&mut log, store::entry(at, identity, &key, outcome));
+        let mut callers: Callers = identity.as_ref().map(|_| load(CALLERS)).unwrap_or_default();
+        let mut log: Vec<Entry> = identity.as_ref().map(|_| load(LOG)).unwrap_or_default();
+        let answer = recorded_read(
+            &load(TYPED),
+            &scope,
+            &key,
+            ReadRecord {
+                identity: identity.as_deref(),
+                scope_text: scope_text.as_deref(),
+                at,
+                callers: &mut callers,
+                log: &mut log,
+            },
+            env::get,
+        )
+        .expect("environment get");
+        if identity.is_some() {
+            // If writing the log fails, no caller is saved without its read entry (S469 R1.1).
             save(LOG, &log);
+            if rules::valid_key(&key) {
+                save(CALLERS, &callers);
+            }
         }
         answer.map_err(read_error)
     }
@@ -177,6 +213,32 @@ export!(Mod);
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// S469 R1.1: a refused environment read leaves no caller or log record to save.
+    #[test]
+    fn failed_environment_read_records_nothing() {
+        let mut callers = Callers::new();
+        let mut log = Vec::new();
+        let result = recorded_read(
+            &Typed::new(),
+            &Scope::parse(Some("jev.key")),
+            "jev.key",
+            ReadRecord {
+                identity: Some("local/consumer"),
+                scope_text: Some("jev.key"),
+                at: 7,
+                callers: &mut callers,
+                log: &mut log,
+            },
+            |_| Err(watane::host::refusal::Code::NotGranted),
+        );
+        assert!(matches!(
+            result,
+            Err(watane::host::refusal::Code::NotGranted)
+        ));
+        assert!(callers.is_empty());
+        assert!(log.is_empty());
+    }
 
     /// F-SECRET-3: only the vault's own page manages keys; a mod, an agent or the host is refused.
     #[test]

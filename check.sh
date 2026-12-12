@@ -12,24 +12,25 @@ if ! lint=$(.claude/factory/spec-lint.sh 2>&1); then
 fi
 printf '%s\n' "$lint" | tail -1
 sh tests/gate.test.sh
+sh tests/cloud_setup.test.sh
 # The fake shares these byte for byte (TECHNICAL 2).
 cmp logic/src/rules.rs fake/logic/src/rules.rs
 cmp wit/read.wit fake/wit/read.wit
 cmp tests/read.json fake/tests/read.json  # F-FAKE-2: one contract file for both mods
 # Each fixture consumer carries the vault's own WIT.
-for fixture in tests/fixtures/consumer-scoped tests/fixtures/consumer-none; do
+for fixture in tests/fixtures/consumer-scoped tests/fixtures/consumer-none tests/fixtures/consumer-manage; do
   for wit in read manage world; do
     cmp "wit/$wit.wit" "$fixture/wit/deps/vault/$wit.wit"
   done
 done
-for crate in logic fake/logic tests/fixtures/consumer-scoped/logic tests/fixtures/consumer-none/logic; do
+for crate in logic fake/logic tests/fixtures/consumer-scoped/logic tests/fixtures/consumer-none/logic tests/fixtures/consumer-manage/logic; do
   cargo fmt --manifest-path "$crate/Cargo.toml" --check
   cargo clippy --quiet --manifest-path "$crate/Cargo.toml" --target wasm32-wasip3 --all-targets -- -D warnings
 done
 WATANE_HOME=$(mktemp -d); export WATANE_HOME  # never the real home
 trap 'rm -rf "$WATANE_HOME"' EXIT
 watane-dev doctor --json >/dev/null
-for dir in . fake tests/fixtures/consumer-scoped tests/fixtures/consumer-none; do
+for dir in . fake tests/fixtures/consumer-scoped tests/fixtures/consumer-none tests/fixtures/consumer-manage; do
   watane-dev test --json --dir "$dir" | python3 -c '
 import json, sys
 d = json.load(sys.stdin)

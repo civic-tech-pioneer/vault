@@ -29,7 +29,7 @@ Realises: F-READ-*, F-SECRET-3, F-FAKE-*
 | the vault | `.` (`mod.toml`, `wit/`, `logic/`, `ui/`, `tests/*.json`) | keeps the participant's keys and serves `read` | watane host |
 | the scripted fake | `fake/` | serves `read` from fixture values a maker sets, for previews and consumers' tests | watane host |
 | the shared rules | `logic/src/rules.rs`, a byte-identical copy in `fake/logic/src/rules.rs` | one key form, scope rule and environment mapping for both mods | none |
-| fixture consumers | `tests/fixtures/consumer-scoped/` (scope `jev.key`), `tests/fixtures/consumer-none/` (no scope) | real callers for the live test and the demo | the vault or the fake |
+| fixture consumers | `tests/fixtures/consumer-scoped/` (scope `jev.key`), `tests/fixtures/consumer-none/` (no scope), `tests/fixtures/consumer-manage/` (granted manage call) | real callers for the live test and the demo; the manage fixture proves the page-only gate | the vault or the fake |
 | the live test | `tests/live.py` | the journey through a real preview, on both mods | `watane-dev`, `watane` |
 
 Both mods are package `mods:vault@0.2.0` and share `wit/read.wit` byte for byte. The vault adds
@@ -55,6 +55,11 @@ The async ABI of both functions is a breaking change: watane pkg 3 treats `0.1.x
 compatible only within minor `0.1`, so the interface package moves to `0.2.0`. D006 in
 watane pkg 4.7 requires this async interface for a 0.2.0 caller. The scope declaration key
 omits the version and does not change.
+Consumers must update their import to `read@0.2.0` with the vault: an old `read@0.1.0`
+consumer sees `not_granted: ... may not call mods:vault/read@0.1.0: not granted or no provider is linked`.
+In a consumer's WIT world, include the no-grant `watane:host/caller@0.2.0` import when
+copying the vault's provider WIT: rc.5 otherwise fails to resolve its transitive host import
+with `package 'watane:host@0.2.0' not found`.
 
 The managing interface, `wit/manage.wit` (the vault only; never public):
 
@@ -119,13 +124,14 @@ Realises: F-KEY-2, F-KEY-3, F-KEY-5, F-KEY-8, F-READ-*, F-SCOPE-2, F-SECRET-1 to
 
 **`read.get(key)`** (vault):
 1. A key that breaks the form: `bad-key`.
-2. Read `caller.who`, `caller.identity` and `caller.request-scope` for this call. A `mod:` caller
-   is recorded in `callers` with the scope it carries now (empty when none).
+2. Read `caller.who`, `caller.identity` and `caller.request-scope` for this call.
 3. A scope that does not cover the key: `not-in-scope`.
 4. The value: the typed value (a reference reads its variable through `env.get`), else
    `env.get(<environment name>)`; none: `not-found`.
-5. A `mod:` caller adds one log entry (step 1 too, with `key` null). The value is returned only in
-   step 4's `ok`.
+5. After resolving the read, a `mod:` caller adds one log entry (step 1 too, with `key` null) and,
+   for a valid key, records its current scope in `callers` (empty when none). Save the log first,
+   then `callers`, so an environment refusal or failed log save cannot leave a caller without a
+   corresponding log entry. The value is returned only in step 4's `ok`.
 
 **`read.keys()`**: none for no scope; else each typed key whose value resolves and each key of
 `env.names()` that has no typed value (a typed value hides it), covered by the scope, sorted,
@@ -166,10 +172,10 @@ Realises: F-FAKE-2
 | Level | Where | What it proves |
 |---|---|---|
 | unit (Wasm) | `logic/src/*.rs`, `fake/logic/src/*.rs` | key form, environment mapping, scope rule, value form, log pruning, the list join |
-| contract | `tests/read.json` = `fake/tests/read.json` (byte-identical), `tests/manage.json`, `fake/tests/script.json` | the read interface from a caller with no scope, on both mods; the managing functions; the fake's script |
+| contract | `tests/read.json` = `fake/tests/read.json` (byte-identical), `tests/manage.json`, `fake/tests/script.json`, `tests/fixtures/consumer-manage/tests/probe.json` | the read interface from a caller with no scope, on both mods; the managing functions; the fake's script; the manage fixture's fake call |
 | page | `tests/page.test.js` (node, a scripted `watane` and a small DOM) | the page's form (a refused save keeps the value, a saved one clears it, Replace empties it), only known error texts on the page, and what it draws from `manage.list` and `manage.log` |
-| gate | `tests/gate.test.sh` (a copy of `check.sh` with stubs) | a failing spec-lint's findings are printed and the gate stops there |
-| live preview | `tests/live.py` | the J1 journey on the vault and on the fake: a scoped and an unscoped fixture consumer, an environment fixture, the page's list and log, an agent refused `manage` |
+| gate | `tests/gate.test.sh` (a copy of `check.sh` with stubs), `tests/cloud_setup.test.sh` | a failing spec-lint's findings are printed and the gate stops there; cloud setup readies the wasip3 target before accepting a pinned CLI |
+| live preview | `tests/live.py` | the J1 journey on the vault and on the fake: scoped and unscoped fixture consumers, an environment fixture, the page's list and log, an agent and a granted mod refused `manage` |
 
 A contract step runs as the page, and watane's harness has no caller-scope fake (watane dev 9), so
 a scoped read is proven in unit tests and in the live preview, not in the contract files.

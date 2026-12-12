@@ -8,6 +8,6 @@ publish = false
 crate-type = ["cdylib"]
 
 [dependencies]
-wit-bindgen = { version = "0.63", features = ["async-spawn"] }
+wit-bindgen = "0.63"
 
 [workspace]

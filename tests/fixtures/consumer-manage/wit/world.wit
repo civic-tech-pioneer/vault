@@ -1,0 +1,13 @@
+package mods:consumer-manage@0.2.0;
+
+/// A call to the vault's page-only manage interface from a mod.
+interface probe {
+  set: async func(key: string, value: string) -> string;
+}
+
+world consumer-manage {
+  // The copied vault world imports host@0.2.0; this type-only import lets rc.5 resolve it.
+  import watane:host/caller@0.2.0;
+  import mods:vault/manage@0.2.0;
+  export probe;
+}

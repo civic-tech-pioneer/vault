@@ -9,6 +9,10 @@
 cd "${CLAUDE_PROJECT_DIR:-.}" || exit 0
 [ -f wit/world.wit ] || exit 0
 rustup target add wasm32-wasip2 >/dev/null 2>&1
+if ! rustup target add wasm32-wasip3 --toolchain stable >/dev/null 2>&1; then
+  rustup update stable >/dev/null 2>&1 || exit 1
+  rustup target add wasm32-wasip3 --toolchain stable >/dev/null 2>&1 || exit 1
+fi
 CI=.github/workflows/factory-ci.yml
 V=$(sed -n 's/^ *WATANE_VERSION: *\([0-9A-Za-z.-]*\).*/\1/p' "$CI" 2>/dev/null | head -1)
 D=$(sed -n 's/^ *WATANE_SHA256: *\([0-9a-f]*\).*/\1/p' "$CI" 2>/dev/null | head -1)

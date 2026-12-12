@@ -1,0 +1,6 @@
+{
+  "fakes": {"mods:vault/manage": {"set": {"err": "not-page"}}},
+  "steps": [
+    {"call": "probe.set", "args": {"key": "jev.key", "value": "fixture"}, "returns": "err:not-page"}
+  ]
+}

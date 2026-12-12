@@ -1,6 +1,6 @@
 """The J1 journey through a real watane preview (TECHNICAL 5), on the vault (the repository root)
 and on the scripted fake (`fake/`): a consumer with the scope `jev.key` and one with no scope,
-an environment fixture, the page's list and log, and an agent refused `manage`.
+an environment fixture, the page's list and log, and both an agent and a granted mod refused `manage`.
 
 Run from anywhere: `python3 tests/live.py`. Needs `watane-dev` and `watane` (0.1.5-rc.5 or later)
 on PATH. Each provider gets its own preview, stopped at the end.
@@ -116,13 +116,17 @@ def page_reads(preview, listed, log):
 def journey(provider, real):
     scoped = consumer('consumer-scoped', provider)
     unscoped = consumer('consumer-none', provider)
+    managing = consumer('consumer-manage', provider) if real else None
     fixture = os.path.join(tempfile.mkdtemp(), 'env.json')
     with open(fixture, 'w') as f:
         json.dump(ENV, f)
     preview = dev('serve', '--dir', scoped, '--env-fixture', fixture)
     try:
         dev('test', '--dir', unscoped)
-        installed = post(preview['api'] + 'install', {'folders': [provider, scoped, unscoped]})
+        if managing:
+            dev('test', '--dir', managing)
+        installed = post(preview['api'] + 'install',
+                         {'folders': [provider, scoped, unscoped] + ([managing] if managing else [])})
         assert 'error' not in installed, installed
         get = lambda who, key: tool(preview, who + '_probe_get', {'key': key})
         keys = lambda who: tool(preview, who + '_probe_keys')
@@ -130,6 +134,9 @@ def journey(provider, real):
         if real:
             # F-KEY-2: Alice types jev.key on the page; the environment gives gh.token (F-KEY-4).
             assert page(preview, 'vault', 'manage.set', {'key': 'jev.key', 'value': TYPED}) == {'ok': None}
+            # P1.7, F-SECRET-3: even a mod with a Call grant to manage cannot change the value.
+            assert tool(preview, 'consumer-manage_probe_set',
+                        {'key': 'jev.key', 'value': 'attacker-value'}) == 'err:not-page'
         else:
             # F-FAKE-1: a maker's agent scripts the fake.
             for key, value in [('jev.key', TYPED), ('gh.token', ENV['WATANE_VAULT_GH_TOKEN'])]:
