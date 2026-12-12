@@ -260,6 +260,7 @@ mod tests {
                 |_| Ok::<_, watane::host::refusal::Code>(None),
             );
             assert!(result.is_ok());
+            assert_eq!(callers.contains_key("local/consumer"), key == "jev.key", "{key}");
         }
         assert_eq!(log[0].outcome, Outcome::BadKey);
         assert_eq!(log[0].key, None);
