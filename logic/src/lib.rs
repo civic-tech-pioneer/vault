@@ -17,11 +17,11 @@ const CALLERS: &str = "callers";
 const LOG: &str = "log";
 
 fn load<T: for<'de> serde::Deserialize<'de> + Default>(name: &str) -> T {
-    store::decode(state::get(name).as_deref())
+    store::decode(state::get(name).expect("state get").as_deref())
 }
 
 fn save<T: serde::Serialize>(name: &str, value: &T) {
-    state::put(name, &store::encode(value));
+    state::put(name, &store::encode(value)).expect("state put");
 }
 
 fn now_ms() -> u64 {
@@ -33,7 +33,7 @@ fn now_ms() -> u64 {
 
 /// The managing functions answer only the vault's own page (F-SECRET-3).
 fn page_only() -> Result<(), manage::ManageError> {
-    is_page(&caller::who())
+    is_page(&caller::who().expect("caller who"))
         .then_some(())
         .ok_or(manage::ManageError::NotPage)
 }
@@ -51,13 +51,13 @@ fn read_error(outcome: Outcome) -> read::Error {
 }
 
 impl read::Guest for Mod {
-    fn get(key: String) -> Result<String, read::Error> {
-        let who = caller::who();
+    async fn get(key: String) -> Result<String, read::Error> {
+        let who = caller::who().expect("caller who");
         let by_mod = who.starts_with("mod:");
         // Read once: the callers record and the log name the same caller (vault#5 P2.6).
-        let identity = by_mod.then(caller::identity);
+        let identity = by_mod.then(|| caller::identity().expect("caller identity"));
         // The scope of this call decides; the recorded one is for the page only (F-SCOPE-2).
-        let scope_text = caller::request_scope();
+        let scope_text = caller::request_scope().expect("caller request scope");
         let scope = Scope::parse(scope_text.as_deref());
         let at = now_ms();
         // A bad key ends the read at step 1, before the caller is recorded (TECHNICAL 4).
@@ -72,7 +72,9 @@ impl read::Guest for Mod {
             );
             save(CALLERS, &callers);
         }
-        let answer = store::resolve(&load(TYPED), &scope, &key, env::get);
+        let answer = store::resolve(&load(TYPED), &scope, &key, |name| {
+            env::get(name).expect("environment get")
+        });
         if let Some(identity) = &identity {
             let outcome = match &answer {
                 Ok(_) => Outcome::Read,
@@ -85,18 +87,18 @@ impl read::Guest for Mod {
         answer.map_err(read_error)
     }
 
-    fn keys() -> Vec<String> {
-        let scope_text = caller::request_scope();
+    async fn keys() -> Vec<String> {
+        let scope_text = caller::request_scope().expect("caller request scope");
         let scope = Scope::parse(scope_text.as_deref());
         if scope == Scope::default() {
             return Vec::new();
         }
-        store::keys(&load(TYPED), &env::names(), &scope)
+        store::keys(&load(TYPED), &env::names().expect("environment names"), &scope)
     }
 }
 
 impl manage::Guest for Mod {
-    fn set(key: String, value: String) -> Result<(), manage::ManageError> {
+    async fn set(key: String, value: String) -> Result<(), manage::ManageError> {
         page_only()?;
         if !rules::valid_key(&key) {
             return Err(manage::ManageError::BadKey);
@@ -108,7 +110,7 @@ impl manage::Guest for Mod {
         Ok(())
     }
 
-    fn delete(key: String) -> Result<(), manage::ManageError> {
+    async fn delete(key: String) -> Result<(), manage::ManageError> {
         page_only()?;
         if !rules::valid_key(&key) {
             return Err(manage::ManageError::BadKey);
@@ -121,9 +123,13 @@ impl manage::Guest for Mod {
         Ok(())
     }
 
-    fn list() -> Result<Vec<manage::KeyInfo>, manage::ManageError> {
+    async fn list() -> Result<Vec<manage::KeyInfo>, manage::ManageError> {
         page_only()?;
-        let rows = store::list(&load(TYPED), &env::names(), &load(CALLERS));
+        let rows = store::list(
+            &load(TYPED),
+            &env::names().expect("environment names"),
+            &load(CALLERS),
+        );
         Ok(rows
             .into_iter()
             .map(|row| manage::KeyInfo {
@@ -141,7 +147,7 @@ impl manage::Guest for Mod {
             .collect())
     }
 
-    fn log() -> Result<Vec<manage::ReadEntry>, manage::ManageError> {
+    async fn log() -> Result<Vec<manage::ReadEntry>, manage::ManageError> {
         page_only()?;
         let log: Vec<Entry> = load(LOG);
         Ok(log

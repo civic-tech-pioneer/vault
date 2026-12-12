@@ -1,4 +1,4 @@
-package mods:vault@0.1.0;
+package mods:vault@0.2.0;
 
 /// The vault's own page manages the keys here; any other caller gets not-page. No function
 /// returns a value (TECHNICAL 2).
@@ -19,11 +19,11 @@ interface manage {
   record read-entry { at-ms: u64, caller: string, key: option<string>, outcome: outcome }
   enum manage-error { bad-key, bad-value, not-typed, not-page }
   /// Types a value for a key, or replaces it.
-  set: func(key: string, value: string) -> result<_, manage-error>;
+  set: async func(key: string, value: string) -> result<_, manage-error>;
   /// Forgets a typed value.
-  delete: func(key: string) -> result<_, manage-error>;
+  delete: async func(key: string) -> result<_, manage-error>;
   /// Every key with its source and callers, sorted.
-  %list: func() -> result<list<key-info>, manage-error>;
+  %list: async func() -> result<list<key-info>, manage-error>;
   /// The read log, newest first.
-  log: func() -> result<list<read-entry>, manage-error>;
+  log: async func() -> result<list<read-entry>, manage-error>;
 }

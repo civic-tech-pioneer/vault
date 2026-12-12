@@ -17,7 +17,7 @@ The chain decides: `spec/VISION.md`, then `FUNCTIONAL.md`, then `TECHNICAL.md`, 
 ## Two mods, one package
 
 The repository root is the vault; `fake/` is "Vault (scripted)", the scripted fake that consumers
-build against. Both are `mods:vault@0.1.0` and share `logic/src/rules.rs`, `wit/read.wit` and
+build against. Both are `mods:vault@0.2.0` and share `logic/src/rules.rs`, `wit/read.wit` and
 `tests/read.json` byte for byte (`spec/TECHNICAL.md` 2): edit the root's copy, then copy it into
 `fake/`. `tests/fixtures/` holds two consumers (scope `jev.key`, and none) for the live test and
 the demo.

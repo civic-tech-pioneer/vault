@@ -17,6 +17,7 @@ type Script = BTreeMap<String, String>;
 
 fn load() -> Script {
     state::get("script")
+        .expect("state get")
         .and_then(|b| serde_json::from_slice(&b).ok())
         .unwrap_or_default()
 }
@@ -25,7 +26,8 @@ fn save(script: &Script) {
     state::put(
         "script",
         &serde_json::to_vec(script).expect("a map of strings encodes"),
-    );
+    )
+    .expect("state put");
 }
 
 /// A page or an agent may set fixture values; a mod may not (F-FAKE-1).
@@ -94,34 +96,34 @@ fn covered(script: &Script, scope: &Scope) -> Vec<String> {
 }
 
 impl read::Guest for Mod {
-    fn get(key: String) -> Result<String, read::Error> {
-        let scope = Scope::parse(caller::request_scope().as_deref());
+    async fn get(key: String) -> Result<String, read::Error> {
+        let scope = Scope::parse(caller::request_scope().expect("caller request scope").as_deref());
         answer(&load(), &scope, &key)
     }
 
-    fn keys() -> Vec<String> {
-        let scope = Scope::parse(caller::request_scope().as_deref());
+    async fn keys() -> Vec<String> {
+        let scope = Scope::parse(caller::request_scope().expect("caller request scope").as_deref());
         covered(&load(), &scope)
     }
 }
 
 impl script::Guest for Mod {
-    fn put(key: String, value: String) -> Result<String, script::ScriptError> {
+    async fn put(key: String, value: String) -> Result<String, script::ScriptError> {
         let mut script = load();
-        let said = put_as(&caller::who(), &mut script, key, value)?;
+        let said = put_as(&caller::who().expect("caller who"), &mut script, key, value)?;
         save(&script);
         Ok(said)
     }
 
-    fn remove(key: String) -> Result<String, script::ScriptError> {
+    async fn remove(key: String) -> Result<String, script::ScriptError> {
         let mut script = load();
-        let said = remove_as(&caller::who(), &mut script, &key)?;
+        let said = remove_as(&caller::who().expect("caller who"), &mut script, &key)?;
         save(&script);
         Ok(said)
     }
 
-    fn keys() -> Result<Vec<String>, script::ScriptError> {
-        keys_as(&caller::who(), &load())
+    async fn keys() -> Result<Vec<String>, script::ScriptError> {
+        keys_as(&caller::who().expect("caller who"), &load())
     }
 }
 
