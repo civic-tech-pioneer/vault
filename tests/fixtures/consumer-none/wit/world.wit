@@ -9,6 +9,7 @@ interface probe {
 }
 
 world consumer-none {
+  // The copied vault world imports host@0.2.0; this type-only import lets rc.5 resolve it.
   import watane:host/caller@0.2.0;
   import mods:vault/read@0.2.0;
   export probe;

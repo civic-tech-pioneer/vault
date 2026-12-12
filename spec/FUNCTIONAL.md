@@ -115,7 +115,7 @@ F-FAKE-2). No value of Alice's reaches the preview (F-FAKE-3).
 ## Open
 
 - O-1 The vision's interface package is `secrets:vault@0.1.0`; watane accepts only the namespace
-  `mods` for a mod's package, so the interface is built as `mods:vault@0.1.0` `read` with the same
+  `mods` for a mod's package, so the interface is built as `mods:vault/read@0.2.0` with the same
   functions and errors. Options: keep `mods:vault` (a provider of another publisher
   serves it under the same package name); or ask watane for a second namespace. Owner: the deputy,
   with the human.

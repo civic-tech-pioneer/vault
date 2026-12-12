@@ -83,6 +83,7 @@ pub fn lookup(typed: &Typed, scope: &Scope, key: &str) -> Result<Lookup, Outcome
 
 /// The whole read decision (F-READ-1 to 4, F-KEY-5, F-KEY-6): `lookup`, then the value, the
 /// environment read through `env_get`; no value is `not-found`.
+#[cfg(test)]
 pub fn resolve(
     typed: &Typed,
     scope: &Scope,
@@ -93,6 +94,20 @@ pub fn resolve(
         Lookup::Value(value) => Ok(value),
         Lookup::Env(name) => env_get(&name).ok_or(Outcome::NotFound),
     }
+}
+
+/// A host environment refusal ends the read before the caller or log can be changed.
+pub fn resolve_checked<E>(
+    typed: &Typed,
+    scope: &Scope,
+    key: &str,
+    env_get: impl Fn(&str) -> Result<Option<String>, E>,
+) -> Result<Result<String, Outcome>, E> {
+    Ok(match lookup(typed, scope, key) {
+        Err(outcome) => Err(outcome),
+        Ok(Lookup::Value(value)) => Ok(value),
+        Ok(Lookup::Env(name)) => env_get(&name)?.ok_or(Outcome::NotFound),
+    })
 }
 
 /// Appends an entry, after dropping entries older than 30 days and the oldest beyond 2000.
@@ -405,6 +420,21 @@ mod tests {
         assert_eq!(back[0].outcome, Outcome::NotInScope);
         let broken: Vec<Entry> = decode(Some(b"not json"));
         assert!(broken.is_empty());
+    }
+
+    /// AC1 (S469): a `callers` document written by vault 0.1.0 reads back unchanged.
+    #[test]
+    fn callers_json_form() {
+        let text = br#"{"local/c":{"scope":"jev.key","at":7}}"#;
+        let callers: Callers = decode(Some(text));
+        assert_eq!(
+            callers.get("local/c"),
+            Some(&Seen {
+                scope: "jev.key".into(),
+                at: 7
+            })
+        );
+        assert_eq!(encode(&callers), text.to_vec());
     }
 
     /// F-PAGE-1, F-PAGE-2, F-PAGE-3: sources, flags, missing keys and callers per key.

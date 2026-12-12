@@ -1,0 +1,29 @@
+package mods:vault@0.2.0;
+
+/// The vault's own page manages the keys here; any other caller gets not-page. No function
+/// returns a value (TECHNICAL 2).
+interface manage {
+  enum source { typed, environment, missing }
+  /// One key. `typed`: a typed value exists; `environment`: its variable exists; `reference`:
+  /// the variable a typed reference names; `callers`: known callers whose scope covers the key.
+  record key-info {
+    key: string,
+    source: source,
+    typed: bool,
+    environment: bool,
+    reference: option<string>,
+    callers: list<string>,
+  }
+  enum outcome { read, not-found, not-in-scope, bad-key }
+  /// One read by a mod; `key` is none for a bad key.
+  record read-entry { at-ms: u64, caller: string, key: option<string>, outcome: outcome }
+  enum manage-error { bad-key, bad-value, not-typed, not-page }
+  /// Types a value for a key, or replaces it.
+  set: async func(key: string, value: string) -> result<_, manage-error>;
+  /// Forgets a typed value.
+  delete: async func(key: string) -> result<_, manage-error>;
+  /// Every key with its source and callers, sorted.
+  %list: async func() -> result<list<key-info>, manage-error>;
+  /// The read log, newest first.
+  log: async func() -> result<list<read-entry>, manage-error>;
+}
