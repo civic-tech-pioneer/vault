@@ -66,8 +66,9 @@ fn recorded_read(
     key: &str,
     record: ReadRecord<'_>,
     env_get: impl Fn(&str) -> Result<Option<String>, watane::host::refusal::Code>,
-) -> Result<Result<String, Outcome>, watane::host::refusal::Code> {
+) -> Result<(Result<String, Outcome>, bool), watane::host::refusal::Code> {
     let answer = store::resolve_checked(typed, scope, key, env_get)?;
+    let mut recorded_caller = false;
     if let Some(identity) = record.identity {
         if !matches!(answer, Err(Outcome::BadKey)) {
             record.callers.insert(
@@ -77,6 +78,7 @@ fn recorded_read(
                     at: record.at,
                 },
             );
+            recorded_caller = true;
         }
         let outcome = match &answer {
             Ok(_) => Outcome::Read,
@@ -84,7 +86,7 @@ fn recorded_read(
         };
         store::append(record.log, store::entry(record.at, identity, key, outcome));
     }
-    Ok(answer)
+    Ok((answer, recorded_caller))
 }
 
 impl read::Guest for Mod {
@@ -99,7 +101,7 @@ impl read::Guest for Mod {
         let at = now_ms();
         let mut callers: Callers = identity.as_ref().map(|_| load(CALLERS)).unwrap_or_default();
         let mut log: Vec<Entry> = identity.as_ref().map(|_| load(LOG)).unwrap_or_default();
-        let answer = recorded_read(
+        let (answer, recorded_caller) = recorded_read(
             &load(TYPED),
             &scope,
             &key,
@@ -116,7 +118,7 @@ impl read::Guest for Mod {
         if identity.is_some() {
             // If writing the log fails, no caller is saved without its read entry (S469 R1.1).
             save(LOG, &log);
-            if rules::valid_key(&key) {
+            if recorded_caller {
                 save(CALLERS, &callers);
             }
         }
@@ -260,7 +262,11 @@ mod tests {
                 |_| Ok::<_, watane::host::refusal::Code>(None),
             );
             assert!(result.is_ok());
-            assert_eq!(callers.contains_key("local/consumer"), key == "jev.key", "{key}");
+            assert_eq!(
+                callers.contains_key("local/consumer"),
+                key == "jev.key",
+                "{key}"
+            );
         }
         assert_eq!(log[0].outcome, Outcome::BadKey);
         assert_eq!(log[0].key, None);

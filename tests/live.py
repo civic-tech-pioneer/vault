@@ -1,7 +1,8 @@
 """The J1 journey through a real watane preview (TECHNICAL 5), on the vault (the repository root)
-and on the scripted fake (`fake/`): a scoped read consumer, a no-scope read consumer, a page
-consumer of `manage`, an agent read consumer, and a mod granted `manage` but refused by its
-page-only gate. It also checks an environment fixture and the page's list and log.
+and the scripted fake (`fake/`): scoped and no-scope read consumers. On the fake, an agent scripts
+fixture values. On the vault, the page calls `manage` and reads the list and log; an agent is
+refused reads and `manage`, and a mod granted `manage` is refused by the page-only gate. The
+journey also checks an environment fixture.
 
 Run from anywhere: `python3 tests/live.py`. Needs `watane-dev` and `watane` (0.1.5-rc.5 or later)
 on PATH. Each provider gets its own preview, stopped at the end.

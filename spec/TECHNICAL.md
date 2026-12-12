@@ -202,8 +202,8 @@ granted a scope reads those keys and may pass them on: watane and the vault trus
 (`watane F-VAULT-4`). The `callers` record is display only and a caller controls nothing in it but
 its own entry. The read log records reads; it does not prove their absence: a granted caller can
 flood it (F-LOG-3), and concurrent reads may drop an entry. The log is saved before `callers`,
-so a storage trap between those writes can leave a logged `read` with no `callers` row (R2.1);
-the row is for display only and no value is exposed by this gap.
+so a storage trap between those writes can leave a logged `read` with no `callers` row
+(S469 R2.1, vault#18); the row is for display only and no value is exposed by this gap.
 
 The page trusts `watane.call` to keep its contract: a promise of `{ok}` or `{err}` with an enum case,
 and known sources and outcomes. A host that breaks it in these ways is not guarded against
@@ -211,10 +211,10 @@ and known sources and outcomes. A host that breaks it in these ways is not guard
 message (R1.1); a source or outcome the page does not know is shown in the host's words (R1.2); a
 reply with neither `ok` nor `err` counts as success (R1.3). An `err` the page does not know, or a
 rejected call, is guarded: it still shows the generic text (the "No value shown" row).
-A malformed `ok` value (for example, `manage.log` answering `ok: 12345` or `callers` as a string)
-can throw in the page's promise handler and log the page's own message. The page also shows `key`,
-`caller`, `reference` and `callers` fields as given by the host. These risks need a host that breaks
-its contract (vault#15).
+Another unguarded way is a malformed `ok` value (for example, `manage.log` answering `ok: 12345`
+or `callers` as a string). It can throw in the page's promise handler and log the page's own message.
+The page also shows `key`, `caller`, `reference` and `callers` fields as given by the host. These
+risks need a host that breaks its contract (vault#15).
 
 ## 7. Decisions
 
