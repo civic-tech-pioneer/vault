@@ -7,15 +7,18 @@ TECHNICAL 3, 4 and 9; host 6.15; pkg 4.2). Code cites the sections here as `(TEC
 
 Realises: – (watane's mod model and the vision's Never list)
 
-- A watane mod: a Rust logic part built to `wasm32-wasip2`, a page in `ui/`, a WIT world between
+- A watane mod: a Rust logic part built to `wasm32-wasip3`, a page in `ui/`, a WIT world between
   them; `watane-dev` checks, builds and tests it. Each call runs in a fresh instance (host 6.5), so
   nothing survives a call except the mod's private state.
 - Crates: `wit-bindgen` and `serde_json`, as watane's template allows, and `serde` (derive) for
   the vault's state documents, which watane's allowlist has. No other dependency.
 - Grants, from the world (watane TECHNICAL 3): private storage, `Env { prefix = "WATANE_VAULT_" }`,
   and `caller` (no grant). No `[http]`, no network, no `manage` of the host.
-- The host surface is watane `0.1.5-rc.3` or later (P22: `watane:host/env`,
-  `caller.request-scope`); CI pins it in `.github/workflows/factory-ci.yml`.
+- The host surface is `watane:host@0.2.0` (including `env` and
+  `caller.request-scope`); CI pins watane `0.1.5-rc.5` in `.github/workflows/factory-ci.yml`.
+  Host state, caller and environment calls return WIT results; a host refusal fails the call.
+  The vault returns from each async export only after its state writes, so the host commits them
+  at return. It does not use a background task or `state.commit`.
 
 ## 2. Parts and the interface
 
@@ -29,25 +32,29 @@ Realises: F-READ-*, F-SECRET-3, F-FAKE-*
 | fixture consumers | `tests/fixtures/consumer-scoped/` (scope `jev.key`), `tests/fixtures/consumer-none/` (no scope) | real callers for the live test and the demo | the vault or the fake |
 | the live test | `tests/live.py` | the journey through a real preview, on both mods | `watane-dev`, `watane` |
 
-Both mods are package `mods:vault@0.1.0` and share `wit/read.wit` byte for byte. The vault adds
+Both mods are package `mods:vault@0.2.0` and share `wit/read.wit` byte for byte. The vault adds
 `wit/manage.wit`; the fake adds `fake/wit/script.wit`. `./check.sh` compares the copies.
 
 The public interface (collective-stack C11), `wit/read.wit`:
 
 ```wit
-package mods:vault@0.1.0;
+package mods:vault@0.2.0;
 
 interface read {
   enum error { not-found, not-in-scope, bad-key }
-  get: func(key: string) -> result<string, error>;
-  keys: func() -> list<string>;
+  get: async func(key: string) -> result<string, error>;
+  keys: async func() -> list<string>;
 }
 ```
 
 The vision wrote it as package `secrets:vault@0.1.0`. watane accepts only the namespace `mods` for
 a mod's package (watane pkg 4.1, rule `wit`), so the functions, types and errors are as the vision
-wrote them, under `mods:vault` (FUNCTIONAL O-1). A consumer imports `mods:vault/read@0.1.0` and
+wrote them, under `mods:vault` (FUNCTIONAL O-1). A consumer imports `mods:vault/read@0.2.0` and
 states its scope in `mod.toml` as `[request_scopes] "mods:vault/read" = "<patterns>"`.
+The async ABI of both functions is a breaking change: watane pkg 3 treats `0.1.x` as
+compatible only within minor `0.1`, so the interface package moves to `0.2.0`. D006 in
+watane pkg 4.7 requires this async interface for a 0.2.0 caller. The scope declaration key
+omits the version and does not change.
 
 The managing interface, `wit/manage.wit` (the vault only; never public):
 
@@ -61,12 +68,16 @@ interface manage {
   enum outcome { read, not-found, not-in-scope, bad-key }
   record read-entry { at-ms: u64, caller: string, key: option<string>, outcome: outcome }
   enum manage-error { bad-key, bad-value, not-typed, not-page }
-  set: func(key: string, value: string) -> result<_, manage-error>;
-  delete: func(key: string) -> result<_, manage-error>;
-  %list: func() -> result<list<key-info>, manage-error>;
-  log: func() -> result<list<read-entry>, manage-error>;
+  set: async func(key: string, value: string) -> result<_, manage-error>;
+  delete: async func(key: string) -> result<_, manage-error>;
+  %list: async func() -> result<list<key-info>, manage-error>;
+  log: async func() -> result<list<read-entry>, manage-error>;
 }
 ```
+
+The `typed`, `callers` and `log` state keys and JSON documents in section 3 are unchanged.
+The host keys that state by mod identity, not interface version (watane host 7); updating an
+installed vault keeps those documents. The fake's `script` document is unchanged too.
 
 `typed`: a typed value exists (the page offers delete). `environment`: a variable for the key
 exists (`hides environment` is `typed` and `environment`). `reference`: the variable a reference
@@ -199,7 +210,7 @@ Realises: – (the choices below, with their reasons)
 
 | Rule in force | Reason | Cost to undo |
 |---|---|---|
-| package `mods:vault@0.1.0`, interface `read` | watane allows only `mods` | high: every consumer's import and scope key |
+| package `mods:vault@0.2.0`, interface `read` | watane allows only `mods`; async ABI needs a minor version bump under pkg 3 | high: every consumer's import; the scope key stays the same |
 | key segments `[a-z0-9]+`, no `_` or `-` | the environment mapping stays one to one | medium: stored keys and scopes |
 | a bad-key read is logged without its key | a caller could pass a value as a key | low |
 | callers learned at their calls | watane gives a provider no list of its callers' scopes | low, once watane does |

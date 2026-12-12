@@ -1,4 +1,4 @@
-package mods:vault@0.1.0;
+package mods:vault@0.2.0;
 
 /// C11 (collective-stack): the participant's secrets, for the keys the caller's approved scope
 /// covers. State the scope in your mod.toml: [request_scopes] "mods:vault/read" = "jev.key";
@@ -7,7 +7,7 @@ package mods:vault@0.1.0;
 interface read {
   enum error { not-found, not-in-scope, bad-key }
   /// The value of one key in the caller's approved scope.
-  get: func(key: string) -> result<string, error>;
+  get: async func(key: string) -> result<string, error>;
   /// The keys that exist and that the caller's scope covers, sorted.
-  keys: func() -> list<string>;
+  keys: async func() -> list<string>;
 }
