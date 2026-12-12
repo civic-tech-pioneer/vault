@@ -6,6 +6,14 @@ Kept by the deputy (`/deputy`). The factory's process: `.claude/factory/README.m
 
 ## Sketched
 
+### S474 vault upkeep: S469 and S458 follow-ups
+Sketched 2026-12-12 by Deputy Scissors. Upkeep lane (size rule exempt). Builder Codex, reviewer Claude.
+1. The F-READ-3 test runs the code `get` runs: the `#[cfg(test)]` `resolve` copy goes, the test calls `resolve_checked`, which carries the F-READ doc comment (#18 P2.1, core).
+2. `recorded_read` keeps one `valid_key` check, and `tests/live.py`'s docstring lists every read consumer (#18 P2.4, P2.5).
+3. TECHNICAL 6 "Not protected" records R2.1 (log saved before `callers`) and the ok-shape risk, and drops "in these three ways only" (#18 R2.1, #15).
+- Touches: `logic/src/store.rs`, `logic/src/lib.rs`, `tests/live.py`, `spec/TECHNICAL.md` 6. Interfaces: none.
+- Constraints: leave #18 P2.3 out: `.claude/factory/cloud-setup.sh` is the factory's synced copy, and its fix is factory proposal watane-mods#47; the PR writes `Refs #18` with a comment naming P2.3 as open there, `Fixes #15`.
+
 ## Done
 
 - S469 (main line, async-first V-R; initiative part V-R: done): done 2026-12-12 (vault#17, 9c2db986). The vault, its `read` and the scripted fake run on `watane:host@0.2.0`; a 0.2.0 consumer reads its scoped key, `manage` stays page-only, and a vault installed on 0.1.0 keeps its keys. Unblocks gateway (ST7b). Builder Codex, reviewer Claude; r1 1/7, r2 0/5 approve; adversary HELD, user-sim ACCEPTED. Accepted R2.1 (log saved before callers; line owed in vault#18); polish vault#18; synced cloud-setup.sh change proposed to the factory (watane-mods#47). In flight ~5 h.
