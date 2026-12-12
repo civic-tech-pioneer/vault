@@ -97,12 +97,20 @@ fn covered(script: &Script, scope: &Scope) -> Vec<String> {
 
 impl read::Guest for Mod {
     async fn get(key: String) -> Result<String, read::Error> {
-        let scope = Scope::parse(caller::request_scope().expect("caller request scope").as_deref());
+        let scope = Scope::parse(
+            caller::request_scope()
+                .expect("caller request scope")
+                .as_deref(),
+        );
         answer(&load(), &scope, &key)
     }
 
     async fn keys() -> Vec<String> {
-        let scope = Scope::parse(caller::request_scope().expect("caller request scope").as_deref());
+        let scope = Scope::parse(
+            caller::request_scope()
+                .expect("caller request scope")
+                .as_deref(),
+        );
         covered(&load(), &scope)
     }
 }

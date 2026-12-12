@@ -93,7 +93,11 @@ impl read::Guest for Mod {
         if scope == Scope::default() {
             return Vec::new();
         }
-        store::keys(&load(TYPED), &env::names().expect("environment names"), &scope)
+        store::keys(
+            &load(TYPED),
+            &env::names().expect("environment names"),
+            &scope,
+        )
     }
 }
 
