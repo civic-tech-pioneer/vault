@@ -1,14 +1,15 @@
-package mods:consumer-scoped@0.1.0;
+package mods:consumer-scoped@0.2.0;
 
 /// A probe of the vault's read interface, for the live test and the demo.
 interface probe {
   /// "ok:<value>" or "err:<case>".
-  get: func(key: string) -> string;
+  get: async func(key: string) -> string;
   /// The keys the vault lists for this mod.
-  keys: func() -> list<string>;
+  keys: async func() -> list<string>;
 }
 
 world consumer-scoped {
-  import mods:vault/read@0.1.0;
+  import watane:host/caller@0.2.0;
+  import mods:vault/read@0.2.0;
   export probe;
 }

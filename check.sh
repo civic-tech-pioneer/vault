@@ -24,7 +24,7 @@ for fixture in tests/fixtures/consumer-scoped tests/fixtures/consumer-none; do
 done
 for crate in logic fake/logic tests/fixtures/consumer-scoped/logic tests/fixtures/consumer-none/logic; do
   cargo fmt --manifest-path "$crate/Cargo.toml" --check
-  cargo clippy --quiet --manifest-path "$crate/Cargo.toml" --target wasm32-wasip2 --all-targets -- -D warnings
+  cargo clippy --quiet --manifest-path "$crate/Cargo.toml" --target wasm32-wasip3 --all-targets -- -D warnings
 done
 WATANE_HOME=$(mktemp -d); export WATANE_HOME  # never the real home
 trap 'rm -rf "$WATANE_HOME"' EXIT
