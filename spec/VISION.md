@@ -29,7 +29,7 @@ best route, with the participant's approval.
   design.
 - **VB2** Never a value to a caller whose approved scope does not name its key.
 - **VB3** Never a value shown back on the page, in a log or in an error.
-- **VB4** The vault sends nothing anywhere.
+- **VB4** Never a network grant: the vault sends nothing anywhere.
 
 ## Priorities
 
