@@ -1,4 +1,4 @@
-/* Drift, the watane house style (dev TECHNICAL 4.2; spec FUNCTIONAL 2.12).
+/* Drift, the watane house style (watane's dev technical spec, section 4.2; watane's functional spec, 2.12).
    Tokens first, then the base and the parts a page uses most. It is this mod's own copy: change it
    only when the person asks for another look. Build with its tokens (var(--accent), var(--r), ...)
    and classes (card, pri, quiet, danger, field, chip, badge, track, role="switch"), and keep these:
