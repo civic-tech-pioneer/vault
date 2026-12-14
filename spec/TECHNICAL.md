@@ -195,7 +195,7 @@ Assets: the participant's typed values and environment values under `WATANE_VAUL
 | The fake holds no real value | a consumer's preview | the fake has no environment grant and no source but its own script | `fake/` |
 
 Not protected: typed values are plain in the vault's watane state, which another program of the
-same user can read (watane TECHNICAL 6; the vision, "Stored plain first"). A mod the participant
+same user can read (watane TECHNICAL 6; the decision "typed values stored plain", section 7). A mod the participant
 granted a scope reads those keys and may pass them on: watane and the vault trust a granted caller
 (`watane F-VAULT-4`). The `callers` record is display only and a caller controls nothing in it but
 its own entry. The read log records reads; it does not prove their absence: a granted caller can
@@ -225,6 +225,7 @@ Realises: – (the choices below, with their reasons)
 | a bad-key read is logged without its key | a caller could pass a value as a key | low |
 | callers learned at their calls | watane gives a provider no list of its callers' scopes | low, once watane does |
 | state as three JSON documents | each call reads and writes whole documents; the sizes are small | low: a migration on read |
+| typed values stored plain | the participant chose plain first; each call runs in a fresh instance, so the vault cannot hold a key unlocked by a passphrase between calls; OS secure storage needs a host capability watane has not designed | medium: a migration of `typed` |
 | the fake shares `rules.rs` and `read.wit` byte for byte | consumers see the same errors on the fake as on the vault | low |
 
 ## 8. Not designed yet

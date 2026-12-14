@@ -2,6 +2,24 @@
 
 A record, newest first: never cite it as a rule.
 
+## 2026-12-14: vision on the project template (proposed, awaiting the human)
+
+The vision rewritten from the project VISION template of the spec skills (plugin 0.1.35). The
+former text, with the human's words and dates, is kept whole in `NOTES.md`. Its decisions were
+already rules in FUNCTIONAL and TECHNICAL; "Stored plain first" gains a row in TECHNICAL 7 with its
+reason. Each new or reworded sentence is a proposal for the human, listed in the rollout PR:
+
+- proposed for VISION: the statement (new, from "Owns")
+- proposed for VISION: Why, without the quotes, dates and requirement ids
+- proposed for VISION: goals V1 to V4 (new ids, from "Who", "Owns" and the decisions)
+- proposed for VISION: non-goals VB1 to VB4 (the former "Never" lines; VB1 names "the host"
+  in place of watane and its requirement ids)
+- proposed for VISION: the trade-off V1 beats V2 (from "Absolutes are only rarely practical")
+- proposed for VISION: Priorities (the former "Order of work" without the done step 0)
+- proposed for VISION: Success (new)
+- proposed for VISION: Later, OS secure storage (the former step 3)
+- FUNCTIONAL areas now serve V1 to V4 and VB2 to VB4 in place of quoted vision sections
+
 ## 2026-12-14: split check
 
 - split check: none (coupling: the one candidate, the scripted fake, shares the key form, the scope
