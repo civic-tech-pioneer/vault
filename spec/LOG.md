@@ -2,6 +2,13 @@
 
 A record, newest first: never cite it as a rule.
 
+## 2026-12-14: vision proposals after the fresh-reviewer template check
+
+Three rounds of a fresh reviewer (given only the template and the visions) found sentences that
+said how, goals written as features, and part or technology names; each was reworded, still as a
+proposal for the human. Left for the human: a "why now" sentence in Why, and Trade-offs (a should).
+Non-goal lines that were the human's own wording in the former vision keep it.
+
 ## 2026-12-14: vision on the project template (proposed, awaiting the human)
 
 The vision rewritten from the project VISION template of the spec skills (plugin 0.1.35). The
