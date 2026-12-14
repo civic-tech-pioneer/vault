@@ -107,15 +107,14 @@ F-FAKE-2). No value of Alice's reaches the preview (F-FAKE-3).
 
 ## Later
 
-- OS secure storage of typed values through a host capability, once watane designs it (the vision,
-  Order of work 3).
+- OS secure storage of typed values through a host capability, once watane designs it.
 - Listing every granted caller with its scope before its first call: it needs watane to tell a
   provider the scopes approved for it.
 
 ## Open
 
-- O-1 The vision's interface package is `secrets:vault@0.1.0`; watane accepts only the namespace
-  `mods` for a mod's package, so the interface is built as `mods:vault/read@0.2.0` with the same
-  functions and errors. Options: keep `mods:vault` (a provider of another publisher
+- O-1 The collective-stack contract C11 names the interface package `secrets:vault@0.1.0`; watane
+  accepts only the namespace `mods` for a mod's package, so the interface is `mods:vault/read@0.2.0`
+  with the same functions and errors. Options: keep `mods:vault` (a provider of another publisher
   serves it under the same package name); or ask watane for a second namespace. Owner: the deputy,
   with the human.

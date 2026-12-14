@@ -15,7 +15,7 @@ Realises: – (watane's mod model and the vision's Never list)
 - Grants, from the world (watane TECHNICAL 3): private storage, `Env { prefix = "WATANE_VAULT_" }`,
   and `caller` (no grant). No `[http]`, no network, no `manage` of the host.
 - The host surface is `watane:host@0.2.0` (including `env` and
-  `caller.request-scope`); CI pins watane `0.1.5-rc.5` in `.github/workflows/factory-ci.yml`.
+  `caller.request-scope`); CI pins the watane version in `.github/workflows/factory-ci.yml`.
   Host state, caller and environment calls return WIT results; a host refusal fails the call.
   The vault returns from each async export only after its state writes, so the host commits them
   at return. It does not use a background task or `state.commit`.
@@ -47,16 +47,14 @@ interface read {
 }
 ```
 
-The vision wrote it as package `secrets:vault@0.1.0`. watane accepts only the namespace `mods` for
-a mod's package (watane pkg 4.1, rule `wit`), so the functions, types and errors are as the vision
-wrote them, under `mods:vault` (FUNCTIONAL O-1). A consumer imports `mods:vault/read@0.2.0` and
+watane accepts only the namespace `mods` for a mod's package (watane pkg 4.1, rule `wit`), so the
+interface that collective-stack C11 names `secrets:vault@0.1.0` is served under `mods:vault`, with
+C11's functions, types and errors (FUNCTIONAL O-1). A consumer imports `mods:vault/read@0.2.0` and
 states its scope in `mod.toml` as `[request_scopes] "mods:vault/read" = "<patterns>"`.
-The async ABI of both functions is a breaking change: watane pkg 3 treats `0.1.x` as
-compatible only within minor `0.1`, so the interface package moves to `0.2.0`. D006 in
-watane pkg 4.7 requires this async interface for a 0.2.0 caller. The scope declaration key
-omits the version and does not change.
-Consumers must update their import to `read@0.2.0` with the vault: an old `read@0.1.0`
-consumer sees `not_granted: ... may not call mods:vault/read@0.1.0: not granted or no provider is linked`.
+Both functions are async, as watane pkg 4.7 (D006) requires for a 0.2.0 caller; watane pkg 3
+treats `0.1.x` as compatible only within minor `0.1`, so the interface package is `0.2.0`. The
+scope declaration key omits the version. A consumer that imports `read@0.1.0`
+sees `not_granted: ... may not call mods:vault/read@0.1.0: not granted or no provider is linked`.
 In a consumer's WIT world, include the no-grant `watane:host/caller@0.2.0` import when
 copying the vault's provider WIT: rc.5 otherwise fails to resolve its transitive host import
 with `package 'watane:host@0.2.0' not found`.
@@ -80,9 +78,9 @@ interface manage {
 }
 ```
 
-The `typed`, `callers` and `log` state keys and JSON documents in section 3 are unchanged.
-The host keys that state by mod identity, not interface version (watane host 7); updating an
-installed vault keeps those documents. The fake's `script` document is unchanged too.
+The host keys the state documents of section 3 by mod identity, not interface version (watane
+host 7), so an installed vault keeps its `typed`, `callers` and `log` documents, and the fake its
+`script`, across interface versions.
 
 `typed`: a typed value exists (the page offers delete). `environment`: a variable for the key
 exists (`hides environment` is `typed` and `environment`). `reference`: the variable a reference
@@ -150,11 +148,11 @@ value still in its password field, so the person corrects the key without typing
 and says why in words that hold no value. The page shows only its own texts for a failed call: the
 known text of each `manage` error case, and one generic text for anything else (an unknown case, a
 rejected call), never the error's own words, so a host error that echoed the call's args cannot
-put a value on the page (vault#9). A table from `manage.list` (key, source, a note when a typed
+put a value on the page. A table from `manage.list` (key, source, a note when a typed
 value hides an environment value, the reference's variable, callers, replace and delete); the read
 log from `manage.log`. It re-reads on `changed`. No call returns a value, so the page cannot show
-one. Accepted (vault#9 R1.2): a save that succeeds clears both fields, edits made while it ran
-included; that loses typed input and shows nothing.
+one. A save that succeeds clears both fields, edits made while it ran included; that loses typed
+input and shows nothing (an accepted risk).
 
 **Environment grant withdrawn**: a call to `watane:host/env` without the live grant fails the whole
 call with watane's `not_granted` (watane TECHNICAL 4). `get` of a typed non-reference key does not
@@ -202,19 +200,19 @@ granted a scope reads those keys and may pass them on: watane and the vault trus
 (`watane F-VAULT-4`). The `callers` record is display only and a caller controls nothing in it but
 its own entry. The read log records reads; it does not prove their absence: a granted caller can
 flood it (F-LOG-3), and concurrent reads may drop an entry. The log is saved before `callers`,
-so a storage trap between those writes can leave a logged `read` with no `callers` row
-(S469 R2.1, vault#18); the row is for display only and no value is exposed by this gap.
+so a storage trap between those writes can leave a logged `read` with no `callers` row;
+the row is for display only and no value is exposed by this gap.
 
 The page trusts `watane.call` to keep its contract: a promise of `{ok}` or `{err}` with an enum case,
-and known sources and outcomes. A host that breaks it in these ways is not guarded against
-(vault#12): a call that throws synchronously goes uncaught, and the browser may log its
-message (R1.1); a source or outcome the page does not know is shown in the host's words (R1.2); a
-reply with neither `ok` nor `err` counts as success (R1.3). An `err` the page does not know, or a
+and known sources and outcomes. A host that breaks it in these ways is not guarded against:
+a call that throws synchronously goes uncaught, and the browser may log its
+message; a source or outcome the page does not know is shown in the host's words; a
+reply with neither `ok` nor `err` counts as success. An `err` the page does not know, or a
 rejected call, is guarded: it still shows the generic text (the "No value shown" row).
 Another unguarded way is a malformed `ok` value (for example, `manage.log` answering `ok: 12345`
 or `callers` as a string). It can throw in the page's promise handler and log the page's own message.
 The page also shows `key`, `caller`, `reference` and `callers` fields as given by the host. These
-risks need a host that breaks its contract (vault#15).
+risks need a host that breaks its contract.
 
 ## 7. Decisions
 
