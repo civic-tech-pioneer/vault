@@ -5,7 +5,7 @@ TECHNICAL 3, 4 and 9; host 6.15; pkg 4.2). Code cites the sections here as `(TEC
 
 ## 1. Constraints
 
-Realises: – (watane's mod model and the vision's Never list)
+Realises: – (watane's mod model and the vision's non-goals)
 
 - A watane mod: a Rust logic part built to `wasm32-wasip3`, a page in `ui/`, a WIT world between
   them; `watane-dev` checks, builds and tests it. Each call runs in a fresh instance (host 6.5), so
