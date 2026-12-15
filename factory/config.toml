@@ -20,10 +20,6 @@ cloud_env = "env_01KZVAm2cjSpN4wbfAFeQNPD"
 # The model a Claude team runs on.
 foreman_model = "claude-opus-5-5"
 
-# The spec chain, why > what > how: the priority of truth, highest first. Code comes after.
-# spec-adopt replaces this line with the [spec] table below (TOML forbids a key and a table of one name).
-spec = ["spec/VISION.md", "spec/FUNCTIONAL.md", "spec/TECHNICAL.md"]
-
 # The section that lists the project's security boundaries, each with the FILES that hold it (paths
 # or path prefixes, present or planned): the foreman matches a slice's diff against them.
 # A slice whose diff touches one of those files gets the adversary. Empty: no boundaries yet.
@@ -39,9 +35,10 @@ boundaries = "spec/TECHNICAL.md section 6"
 # The spec documents, once spec-adopt has run (skills/spec-change/references/links.md). With it, spec-lint
 # fails the gate on an error; without it, it reads `spec` above and its findings are warnings. levels: the project's VISION, FUNCTIONAL and
 # TECHNICAL, highest first. subsystems: folders that each hold the three; leave it out for a flat project.
-# [spec]
-# levels = ["spec/VISION.md", "spec/FUNCTIONAL.md", "spec/TECHNICAL.md"]
-# subsystems = ["net", "log"]
+# records: a regex for the project's record ids (slices, review rounds), which spec-lint M12 refuses in a contract.
+[spec]
+levels = ["spec/VISION.md", "spec/FUNCTIONAL.md", "spec/TECHNICAL.md"]
+records = "S[0-9]{3}|R[0-9][.][0-9]|vault#[0-9]+"
 
 [agents]
 # A Claude build team uses the agent named in implementer_cloud; a Codex build team implements itself.

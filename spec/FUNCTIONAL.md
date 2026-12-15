@@ -26,7 +26,7 @@ describe what the vault allows or enables.
 
 ## Requirements
 
-### 2.1 Keys and values (serves the vision's Decisions: "Keys and sources"; "Stored plain first")
+### 2.1 Keys and values (serves V1)
 
 - **F-KEY-1** If a key breaks the form of the terms table, the vault refuses it with bad-key, on the page and in a read.
 - **F-KEY-2** When the participant types a value for a key on the page, the vault keeps it as a typed value; typing a value for that key again replaces it.
@@ -35,9 +35,9 @@ describe what the vault allows or enables.
 - **F-KEY-5** When a key has both a typed value and an environment value, the typed value wins.
 - **F-KEY-6** When a reference is read, the vault gives the value of the variable it names at that time, or not-found when the variable is absent. If a typed value starts with `${` and is not a reference to a `WATANE_VAULT_` variable that gives a valid key, the vault refuses it.
 - **F-KEY-7** If a typed value is empty or longer than 16384 bytes, the vault refuses it.
-- **F-KEY-8** Typed values are kept in plain text in the vault's own state; the vault does not encrypt them (the vision, "Stored plain first").
+- **F-KEY-8** Typed values are kept in plain text in the vault's own state; the vault does not encrypt them (the vision, Later).
 
-### 2.2 The read interface (serves the vision's Owns: "the public interface"; Never: "a value to a caller whose approved scope does not name its key")
+### 2.2 The read interface (serves V2, VB2)
 
 - **F-READ-1** When a caller asks for a key that its scope covers and that has a value, the vault returns the value.
 - **F-READ-2** If the caller's scope does not cover the key, the vault answers not-in-scope, whether the key exists or not.
@@ -46,19 +46,19 @@ describe what the vault allows or enables.
 - **F-READ-5** When a caller asks for its keys, the vault lists, sorted, each key that has a value and that the caller's scope covers.
 - **F-READ-6** A caller with no approved scope, and any call from a page or an agent, gets not-in-scope for every valid key and an empty list of keys.
 
-### 2.3 Scopes (serves the vision's Decisions: "Who reads which key")
+### 2.3 Scopes (serves V2)
 
 - **F-SCOPE-1** The vault reads a scope as patterns separated by spaces, tabs, line ends or commas. A pattern that is not a key, `<key>.*` or `*` covers nothing.
 - **F-SCOPE-2** The vault decides each read from the scope that watane gives it for that call; it never takes authority from a scope it saw before, so a changed or withdrawn approval applies at the next call.
 
-### 2.4 No value shown (serves the vision's Never: "a value shown back on the page, in a log or in an error"; "a network grant")
+### 2.4 No value shown (serves V2, VB3, VB4)
 
 - **F-SECRET-1** The page never shows a value once it is typed, and no function of the vault returns a value except a read by a caller whose scope covers the key. For a reference, the page shows the variable's name, which is not a secret, never its value.
 - **F-SECRET-2** No error, read log entry or page of the vault holds a value.
 - **F-SECRET-3** If anything but the vault's own page calls a managing function (set, delete, list, log), the vault refuses it with not-page and changes nothing.
 - **F-SECRET-4** The vault asks for no network grant.
 
-### 2.5 The page (serves the vision's Decisions: "The page")
+### 2.5 The page (serves V3, V1)
 
 - **F-PAGE-1** The page lists every key with its source: typed, environment, or missing; for a reference it shows the variable's name, never its value. A key is missing when it is a reference to an absent variable, or when a known caller's scope names it as a whole key and it has no value.
 - **F-PAGE-2** When a typed value hides an environment value, the page says so beside the key.
@@ -66,14 +66,14 @@ describe what the vault allows or enables.
 - **F-PAGE-4** The page offers add, replace and delete for typed values. A key with only an environment value offers add, which hides it.
 - **F-PAGE-5** The page shows the read log, newest first.
 
-### 2.6 Read log (serves the vision's Decisions: "The page"; Who: "sees who read what")
+### 2.6 Read log (serves V3)
 
 - **F-LOG-1** Each read by a mod adds one entry to the read log: the time, the caller, the key and the outcome (read, not-found, not-in-scope). For bad-key the entry holds no key text, since a caller could pass a value there.
 - **F-LOG-2** The read log keeps 30 days: older entries are dropped at the next read.
 - **F-LOG-3** The read log holds at most 2000 entries; the oldest go first.
 - **F-LOG-4** A listing of keys is not logged; it gives no value.
 
-### 2.7 For makers (serves the vision's Owns: "its contract tests, and a scripted fake")
+### 2.7 For makers (serves V4)
 
 - **F-FAKE-1** The vault project provides a scripted fake of the read interface. A maker, through an agent, sets fixture values for keys; the fake answers reads from them with the vault's scope rule and errors, and never from a participant's value or the host's environment.
 - **F-FAKE-2** The vault's contract tests of the read interface pass against the vault and against the scripted fake.
@@ -107,15 +107,14 @@ F-FAKE-2). No value of Alice's reaches the preview (F-FAKE-3).
 
 ## Later
 
-- OS secure storage of typed values through a host capability, once watane designs it (the vision,
-  Order of work 3).
+- OS secure storage of typed values through a host capability, once watane designs it.
 - Listing every granted caller with its scope before its first call: it needs watane to tell a
   provider the scopes approved for it.
 
 ## Open
 
-- O-1 The vision's interface package is `secrets:vault@0.1.0`; watane accepts only the namespace
-  `mods` for a mod's package, so the interface is built as `mods:vault/read@0.2.0` with the same
-  functions and errors. Options: keep `mods:vault` (a provider of another publisher
+- O-1 The collective-stack contract C11 names the interface package `secrets:vault@0.1.0`; watane
+  accepts only the namespace `mods` for a mod's package, so the interface is `mods:vault/read@0.2.0`
+  with the same functions and errors. Options: keep `mods:vault` (a provider of another publisher
   serves it under the same package name); or ask watane for a second namespace. Owner: the deputy,
   with the human.
