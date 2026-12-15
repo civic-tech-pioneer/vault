@@ -2,6 +2,12 @@
 
 A record, newest first: never cite it as a rule.
 
+## 2026-12-15: vision proposals approved
+
+Merlijn, asked to approve the vision wording of the open spec rollout PRs: "merge all of them"
+
+- proposed for VISION: the rewrite of 2026-12-14 (answer: yes, 2026-12-15)
+
 ## 2026-12-14: vision proposals after the fresh-reviewer template check
 
 Three rounds of a fresh reviewer (given only the template and the visions) found sentences that
